@@ -43,7 +43,11 @@ function create(container,opts){
   container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div><div class="ms-scale"><div class="bar"></div><span></span></div>';
   const svg=d3.select(container).select('svg');
   const elHeading=container.querySelector('.ms-heading'), elCard=container.querySelector('.ms-card'), elYear=container.querySelector('.ms-year'), elScale=container.querySelector('.ms-scale');
-  const proj=d3.geoOrthographic().clipAngle(90).precision(.4);
+  // Phép chiếu ĐỒNG DIỆN TÍCH (diện tích mọi vùng đúng tỉ lệ thật):
+  //  - cảnh khu vực: Lambert Azimuthal Equal-Area đặt tâm ở giữa cảnh (hình dạng gần như đúng quanh tâm)
+  //  - cảnh toàn cầu (bbox rộng ≥ 140° kinh độ): Equal Earth
+  const makeProj=type=>type==='world'?d3.geoEqualEarth().precision(.3):d3.geoAzimuthalEqualArea().clipAngle(90).precision(.3);
+  let proj=makeProj('region'), projType='region';
   const path=d3.geoPath(proj);
   let uid=0; const nid=p=>'ms'+p+(++uid);
   const U=nid('u'); // unique prefix for ids in this engine
@@ -91,8 +95,10 @@ function create(container,opts){
     const t=T()[tid]; if(!t){console.warn('Unknown territory',tid);return {fill:[],rem:[]};}
     const fill=[];
     (t.countries||[]).forEach(n=>{const f=byName.get(n); if(!f)console.warn('Không tìm thấy nước:',n); else fill.push(f.geometry);});
-    (t.add||[]).map(shapeOf).filter(r=>r&&r.length>2).forEach(r=>fill.push(smallPoly(r)));
-    return geomCache[key]={fill,rem:(t.remove||[]).map(shapeOf).filter(r=>r&&r.length>2).map(smallPoly)};
+    // một vùng có thể là vòng toạ độ [[lon,lat],…] hoặc hình GeoJSON {type:'Polygon'|'MultiPolygon'} (vd nhập từ Cliopatria)
+    const toGeom=r=>!r?null:Array.isArray(r)?(r.length>2?smallPoly(r):null):(r.type&&r.coordinates?fixWinding(r):null);
+    (t.add||[]).map(shapeOf).map(toGeom).filter(Boolean).forEach(g=>fill.push(g));
+    return geomCache[key]={fill,rem:(t.remove||[]).map(shapeOf).map(toGeom).filter(Boolean)};
   }
 
   /* ---------- camera ---------- */
@@ -100,16 +106,23 @@ function create(container,opts){
   function extentFor(scene){const card=(scene.people||[]).some(p=>p.card);return card?[[70,70],[W-560-70-50,H-150]]:[[90,80],[W-90,H-150]];}
   function cameraFor(scene){
     const b=scene.bbox||[-180,-60,180,80];
-    let cl=(b[0]+b[2])/2; if(b[2]<b[0])cl+=180;
-    const cLat=(b[1]+b[3])/2, pts=[];
-    for(let i=0;i<=20;i++){const t=i/20;const lo=b[0]+(b[2]-b[0])*t,la=b[1]+(b[3]-b[1])*t;pts.push([lo,b[1]],[lo,b[3]],[b[0],la],[b[2],la]);}
-    const p=d3.geoOrthographic().clipAngle(90).rotate([-cl,-cLat]).fitExtent(extentFor(scene),{type:'MultiPoint',coordinates:pts});
-    return {lon:cl,lat:cLat,scale:p.scale(),tx:p.translate()[0],ty:p.translate()[1]};
+    let span=b[2]-b[0]; if(span<0)span+=360;
+    let cl=b[0]+span/2; if(cl>180)cl-=360;
+    const cLat=(b[1]+b[3])/2, pts=[], type=scene.projection||(span>=140?'world':'region');
+    for(let i=0;i<=20;i++){const t=i/20;const lo=b[0]+span*t,la=b[1]+(b[3]-b[1])*t;pts.push([lo,b[1]],[lo,b[3]],[b[0],la],[b[0]+span,la]);}
+    const p=makeProj(type).rotate(type==='world'?[-cl,0]:[-cl,-cLat]).fitExtent(extentFor(scene),{type:'MultiPoint',coordinates:pts});
+    return {type,lon:cl,lat:type==='world'?0:cLat,scale:p.scale(),tx:p.translate()[0],ty:p.translate()[1]};
   }
-  function setCam(c){cam=c;proj.rotate([-c.lon,-c.lat]).scale(c.scale).translate([c.tx,c.ty]);}
-  function lerpCam(a,b,t){let dl=b.lon-a.lon; if(dl>180)dl-=360; if(dl<-180)dl+=360;
-    return {lon:a.lon+dl*t,lat:a.lat+(b.lat-a.lat)*t,scale:a.scale*Math.pow(b.scale/a.scale,t),tx:a.tx+(b.tx-a.tx)*t,ty:a.ty+(b.ty-a.ty)*t};}
-  const visible=ll=>ll&&d3.geoDistance(ll,[cam.lon,cam.lat])<Math.PI/2-0.02;
+  function setCam(c){
+    const type=c.type||'region';
+    if(type!==projType){projType=type;proj=makeProj(type);path.projection(proj);}
+    cam={...c,type};proj.rotate(type==='world'?[-c.lon,0]:[-c.lon,-c.lat]).scale(c.scale).translate([c.tx,c.ty]);
+  }
+  function lerpCam(a,b,t){
+    if((a.type||'region')!==(b.type||'region'))return t<.5?a:b; // khác loại phép chiếu: chuyển thẳng
+    let dl=b.lon-a.lon; if(dl>180)dl-=360; if(dl<-180)dl+=360;
+    return {type:b.type,lon:a.lon+dl*t,lat:a.lat+(b.lat-a.lat)*t,scale:a.scale*Math.pow(b.scale/a.scale,t),tx:a.tx+(b.tx-a.tx)*t,ty:a.ty+(b.ty-a.ty)*t};}
+  const visible=ll=>ll&&(projType==='world'||d3.geoDistance(ll,[cam.lon,cam.lat])<Math.PI/2-0.02);
   // bbox [w,s,e,n] covering what the current camera shows inside the scene's framing extent
   function viewBBox(scene){
     const [[x0,y0],[x1,y1]]=extentFor(scene||{}), pts=[];
@@ -360,7 +373,8 @@ function create(container,opts){
   const PRECISE_KM_PER_PX=0.06;
   function drawWater(){
     const w=D().water||DATA[50].water, sc=cam.scale, k=kmPerPx();
-    const showRivers=current.dataRivers??(k==null||k>=PRECISE_KM_PER_PX);
+    // sông của dữ liệu nền: TẮT mặc định cho bản đồ gọn; bật bằng dataRivers:true (story hoặc cảnh)
+    const showRivers=(current.dataRivers??S.dataRivers??false)&&(k==null||k>=PRECISE_KM_PER_PX);
     const maxR=sc<1200?3:sc<2500?5:sc<6000?7:sc<15000?9:13, maxLake=sc<1200?3:sc<2500?6:13;
     const wMaj=Math.max(1.6,Math.min(4.5,1+Math.log2(sc/600))), wMin=wMaj*.6;
     if(w&&showRivers){

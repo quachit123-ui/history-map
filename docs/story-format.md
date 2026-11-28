@@ -21,7 +21,8 @@ Mỗi câu chuyện là một thư mục `stories/<tên>/` chứa `story.json` v
 }
 ```
 - `holdSeconds`: số giây mỗi cảnh khi tự phát.
-- `shapes`: các vùng **có tên, dùng chung**. Trong `add`/`remove` của lãnh thổ, ghi tên vùng (`"INGRIA"`) thay vì chép lại toạ độ. Sửa vùng một lần thì mọi lãnh thổ dùng nó đều cập nhật.
+- `credits`: danh sách dòng ghi nguồn, để chép vào mô tả video.
+- `shapes`: các vùng **có tên, dùng chung**. Mỗi vùng là vòng toạ độ `[[lon,lat],…]` hoặc hình GeoJSON `{"type":"MultiPolygon","coordinates":…}`; các vùng `CLIO:<Tên>@<năm>` được nhập từ Cliopatria. Trong `add`/`remove` của lãnh thổ, ghi tên vùng (`"INGRIA"`) thay vì chép lại toạ độ. Sửa vùng một lần thì mọi lãnh thổ dùng nó đều cập nhật.
 - `lakes`: hồ tự vẽ thêm (hồ thật từ Natural Earth đã có sẵn).
 - `hiddenLakes`: `[[lon,lat],…]`, ẩn các hồ của dữ liệu nền chứa những điểm này. Dùng cho **hồ chứa nhân tạo hiện đại** không tồn tại ở thời điểm câu chuyện (Studio: công cụ 🚫 Ẩn hồ hiện đại).
 - `scaleBar`: `true` để hiện thước tỉ lệ (km) cho mọi cảnh; mỗi cảnh cũng có thể bật hoặc tắt riêng.
@@ -50,6 +51,15 @@ Các kiểu `flag`:
 | `image` | `src`, `zoom?`, `bg?` | huy hiệu/cờ tải về, ví dụ `images/eagle.png` |
 
 ## 3. territories — lãnh thổ
+**Cách chính xác nhất: nhập ranh giới lịch sử từ Cliopatria** (dữ liệu đã được sử gia duyệt, CC BY 4.0):
+```bash
+node tools/cliopatria.js search 1700 swed
+```
+```bash
+node tools/cliopatria.js import 1700 "Swedish Empire" stories/<tên>/story.json --territory sweden1700 --faction sweden --label "Đế quốc Thụy Điển"
+```
+Trong Studio: tab **Lãnh thổ**, mục 🏛 Ranh giới lịch sử. Sau khi nhập vẫn sửa được từng điểm, và có thể cộng/trừ thêm vùng.
+
 ```js
 russia1700: { faction:"russia", label:"Nga Sa hoàng", labelAt:[45,60.5], labelSize:72, emblem:true,
   countries:["Russia"], add:[LEFT_BANK_UA], remove:[INGRIA, KALININGRAD] }
@@ -78,7 +88,8 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
 ```
 - `year`: nhãn vàng ở giữa dưới. Để trống thì ẩn.
 - `scaleBar`: `true`/`false`, thước tỉ lệ km ở góc dưới trái. Nên bật cho cảnh cận trận đánh.
-- `dataRivers`: `true`/`false`, ép hiện hoặc ẩn sông của dữ liệu nền. Mặc định sông dữ liệu tự ẩn khi phóng gần hơn độ chính xác của nó (khoảng 1–2 km).
+- `dataRivers`: `true` để hiện sông của dữ liệu nền (**mặc định tắt** cho bản đồ gọn). Có thể đặt cho cả story hoặc từng cảnh.
+- `projection`: thường để trống. Mặc định là Lambert đồng diện tích cho cảnh khu vực, Equal Earth khi bbox rộng từ 140° kinh độ trở lên. Ép kiểu bằng `"region"` hoặc `"world"`.
 - `heading`: tiêu đề chương ở góc trên trái. Để trống thì ẩn. Chỉ nên dùng khi mở đầu một trận hoặc một chương.
 - Camera dùng phép chiếu trực giao (nhìn như từ vệ tinh), tự căn vùng `bbox` vào khung hình. Phía dưới chừa chỗ cho nhãn năm; khi có thẻ chân dung thì bản đồ tự dồn sang trái.
 
@@ -133,9 +144,10 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
 |---|---|---|---|
 | Biên giới, bờ biển 1:50m | Natural Earth | vài km | cảnh xa (châu lục, khu vực) |
 | Biên giới, bờ biển 1:10m | Natural Earth | ~1–2 km | tự bật khi phóng gần (bán kính địa cầu > 2600 px) |
-| Sông, hồ 1:10m (+ bổ sung châu Âu, Bắc Mỹ) | Natural Earth | ~1–2 km; chỉ sông lớn và vừa | sông nhỏ tự hiện dần khi phóng gần |
+| Hồ 1:10m (+ bổ sung châu Âu, Bắc Mỹ) | Natural Earth | ~1–2 km | luôn hiện; sông dữ liệu tắt mặc định (`dataRivers`) |
+| Ranh giới lịch sử | Cliopatria (Seshat), CC BY 4.0 | biên giới đất liền theo nghiên cứu sử học; bờ biển được cắt theo Natural Earth | mọi cảnh có lãnh thổ lịch sử |
 | Sông, suối, kênh chi tiết | OpenStreetMap (nút 🌊 trong Studio) | vài chục mét | cảnh cận trận đánh |
 
 - Natural Earth là dữ liệu **hiện đại**. Với câu chuyện cổ, cần kiểm tra những gì đã thay đổi: hồ chứa xây sau này (ẩn bằng `hiddenLakes`), sông đổi dòng, bờ biển và cửa sông bồi lấp. Ví dụ: cửa sông Bạch Đằng năm 1288 khác xa hiện nay. Những chỗ này phải vẽ lại bằng `terrain` dựa trên nghiên cứu, và ghi rõ là ước lượng.
-- Phép chiếu trực giao (nhìn từ không gian) giữ đúng tỉ lệ ở giữa khung hình; với cảnh nhỏ hơn khoảng 2.000 km, sai lệch ở mép khung không đáng kể. Thước tỉ lệ đo khoảng cách thật trên mặt cầu ở giữa khung hình.
+- **Phép chiếu đồng diện tích**: diện tích mọi nước đúng tỉ lệ thật ở mọi chỗ trong khung hình. Cảnh khu vực dùng Lambert Azimuthal Equal-Area đặt tâm giữa cảnh (hình dạng gần như đúng quanh tâm; ở cách tâm 30° lệch khoảng 3,5% theo mỗi chiều). Cảnh toàn cầu dùng Equal Earth. Phép trực giao cũ làm các nước ở rìa nhỏ đi tới khoảng 15%. Thước tỉ lệ đo khoảng cách thật trên mặt cầu ở giữa khung hình.
 - Studio hiển thị "1 px ≈ … m" ở thanh trạng thái, và cảnh báo khi đã phóng gần hơn độ chính xác của dữ liệu nền.

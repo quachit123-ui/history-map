@@ -58,6 +58,8 @@ const scene=()=>story.scenes[idx];
 const resolved=()=>eng.scene();
 const facIds=()=>Object.keys(story.factions);
 const shapeArr=r=>typeof r==='string'?story.shapes[r]:r;
+const geomParts=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+const shapePoints=a=>!a?0:Array.isArray(a)?a.length:geomParts(a).reduce((s,p)=>s+p.reduce((t,r)=>t+r.length,0),0);
 function uniqueId(prefix,exists){let i=1,id=prefix;while(exists(id)){i++;id=prefix+'-'+i;}return id;}
 function ownerOf(obj){ // tìm cảnh + danh sách đang chứa object (kể cả đối tượng kế thừa)
   for(const sc of story.scenes){for(const k of [...LISTS,'people']){const a=sc[k];if(Array.isArray(a)){const i=a.indexOf(obj);if(i>=0)return {sc,k,i};}}}
@@ -79,6 +81,7 @@ function drawEdit(){
   const L=eng.editLayer; L.selectAll('*').remove();
   const P=ll=>eng.visible(ll)?eng.project(ll):null;
   drawReference(L);
+  if(tab==='terr'&&clioPreview)L.append('path').attr('d',eng.geoPath(clioPreview.g)).attr('fill','#ffffff22').attr('stroke','#fff').attr('stroke-width',3).attr('stroke-dasharray','10 6').style('pointer-events','none');
   // viền lãnh thổ đang sửa
   if(tab==='terr'&&terrSel&&story.territories[terrSel]){
     const parts=eng.territoryParts(terrSel);
@@ -89,11 +92,11 @@ function drawEdit(){
   const ring=editableRing();
   if(ring){
     const closed=ring.closed, pts=ring.pts;
-    if(closed&&pts.length>2)L.append('path').attr('class','drawPrev').attr('d',eng.geoPath(eng.smallPoly(pts)));
-    const n=pts.length, segs=closed?n:n-1;
+    if(closed&&pts.length>2)L.append('path').attr('class','drawPrev').attr('d',eng.geoPath(eng.smallPoly(ring.dupLast?pts.slice(0,-1):pts)));
+    const n=ring.dupLast?pts.length-1:pts.length, segs=closed?n:n-1;
     for(let i=0;i<segs;i++){const a=P(pts[i]),b=P(pts[(i+1)%n]);if(!a||!b)continue;
       L.append('circle').attr('class','h mid').attr('r',7).attr('cx',(a[0]+b[0])/2).attr('cy',(a[1]+b[1])/2).attr('data-h','mid:'+i);}
-    pts.forEach((p,i)=>{const q=P(p);if(q)L.append('circle').attr('class','h').attr('r',10).attr('cx',q[0]).attr('cy',q[1]).attr('data-h','v:'+i);});
+    pts.slice(0,n).forEach((p,i)=>{const q=P(p);if(q)L.append('circle').attr('class','h').attr('r',n>400?6:10).attr('cx',q[0]).attr('cy',q[1]).attr('data-h','v:'+i);});
   }
   // khung chọn
   if(sel){const el=eng.container.querySelector(`[data-ref="${CSS.escape(sel.key)}"]`);
@@ -108,7 +111,10 @@ function drawEdit(){
 }
 // điểm có thể sửa của đối tượng đang chọn: mũi tên/sông/đồn luỹ (đường) hoặc rừng/vùng/ranh giới (đa giác)
 function editableRing(){
-  if(tab==='terr'&&shapeSel){const t=story.territories[shapeSel.tid];const r=t&&t[shapeSel.list]&&shapeArr(t[shapeSel.list][shapeSel.i]);return r?{pts:r,closed:true,shape:true}:null;}
+  if(tab==='terr'&&shapeSel){const t=story.territories[shapeSel.tid];const r=t&&t[shapeSel.list]&&shapeArr(t[shapeSel.list][shapeSel.i]);if(!r)return null;
+    if(Array.isArray(r))return {pts:r,closed:true,shape:true};
+    // hình GeoJSON (Cliopatria): sửa vòng ngoài của một phần; vòng GeoJSON có điểm cuối trùng điểm đầu
+    const parts=geomParts(r);const ring=parts[shapeSel.part??0]&&parts[shapeSel.part??0][0];return ring?{pts:ring,closed:true,shape:true,dupLast:true}:null;}
   const s=selInfo(); if(!s)return null;
   if(s.kind==='arrows')return {pts:s.obj.path,closed:false};
   if(s.kind==='terrain'){const t=s.obj;if(t.area)return {pts:t.area,closed:true};if(t.paths)return null;return {pts:t.path||t.points,closed:false,dots:t.type==='redoubts'};}
@@ -125,7 +131,7 @@ function onDown(e){
   if(h){const ring=editableRing();if(!ring)return;const [t,i]=h.dataset.h.split(':');
     snapshot();
     if(t==='mid'){ring.pts.splice(+i+1,0,ll.slice());drag={type:'vertex',i:+i+1,ring};}
-    else if(e.shiftKey||e.altKey){const min=ring.closed?3:2;if(ring.pts.length>min){ring.pts.splice(+i,1);afterGeomEdit(ring,true);}return;}
+    else if(e.shiftKey||e.altKey){const min=(ring.closed?3:2)+(ring.dupLast?1:0);if(ring.pts.length>min){ring.pts.splice(+i,1);if(ring.dupLast)ring.pts[ring.pts.length-1]=ring.pts[0].slice();afterGeomEdit(ring,true);}return;}
     else drag={type:'vertex',i:+i,ring};
     capture(e);return;}
   if(mode==='pick-country'){pickCountry(ll);return;}
@@ -153,10 +159,12 @@ function onMove(e){
       $('#stCountry').innerHTML=(c?'Nước hiện đại: <b>'+esc(c)+'</b>':'')+(rf?' &nbsp;·&nbsp; Tham khảo '+esc(refYear)+': <b>'+esc(rf)+'</b>':'');}}
   if(!drag)return;
   if(drag.type==='pan'){const c=drag.cam,k=180/Math.PI/c.scale;
-    eng.setCamera({...c,lon:c.lon-(p[0]-drag.start[0])*k/Math.max(.2,Math.cos(c.lat*Math.PI/180)),lat:Math.max(-85,Math.min(85,c.lat+(p[1]-drag.start[1])*k))});drawEdit();return;}
+    if(c.type==='world')eng.setCamera({...c,lon:c.lon-(p[0]-drag.start[0])*k,ty:c.ty+(p[1]-drag.start[1])});
+    else eng.setCamera({...c,lon:c.lon-(p[0]-drag.start[0])*k/Math.max(.2,Math.cos(c.lat*Math.PI/180)),lat:Math.max(-85,Math.min(85,c.lat+(p[1]-drag.start[1])*k))});
+    drawEdit();return;}
   if(!ll)return;
   if(drag.type==='point'){const q=eng.invert([p[0]-drag.off[0],p[1]-drag.off[1]]);if(!q)return;drag.arr[0]=r3(q[0]);drag.arr[1]=r3(q[1]);drag.moved=true;eng.reposition();drawEdit();}
-  else if(drag.type==='vertex'){drag.ring.pts[drag.i]=[r3(ll[0]),r3(ll[1])];afterGeomEdit(drag.ring,false);}
+  else if(drag.type==='vertex'){const q=[r3(ll[0]),r3(ll[1])];drag.ring.pts[drag.i]=q;if(drag.ring.dupLast&&drag.i===0)drag.ring.pts[drag.ring.pts.length-1]=q.slice();afterGeomEdit(drag.ring,false);}
   else if(drag.type==='whole'){const dl=ll[0]-drag.last[0],dt=ll[1]-drag.last[1];drag.last=ll;drag.pts.forEach(q=>{q[0]=r3(q[0]+dl);q[1]=r3(q[1]+dt);});drag.moved=true;eng.reposition();drawEdit();}
 }
 function afterGeomEdit(ring,final){
@@ -463,6 +471,8 @@ function paneTerr(){
   const inScene=(resolved().territories||[]).includes(terrSel);
   field('Hiện trong cảnh hiện tại',inScene,v=>{const sc=scene();const list=[...(resolved().territories||[])];if(v)list.push(terrSel);else list.splice(list.indexOf(terrSel),1);sc.territories=Object.keys(story.territories).filter(x=>list.includes(x));re();},'checkbox');
   out('<div class="muted">Kéo tên lãnh thổ trên bản đồ để đổi vị trí nhãn.</div>');
+  if(t.source)out(`<div class="muted">Nguồn ranh giới: <b>${esc(t.source)}</b></div>`);
+  clioPanel(t);
   out('<h3>Nước hiện đại ghép vào</h3>');
   const chips=out('<div class="chips"></div>');
   (t.countries||[]).forEach((c,i)=>{const el=document.createElement('span');el.className='chip';el.innerHTML=`${esc(c)}<button title="Bỏ">×</button>`;
@@ -472,15 +482,21 @@ function paneTerr(){
     out(`<h3>${title}</h3>`);const L=out('<div class="list"></div>');
     (t[k]||[]).forEach((r,i)=>{const arr=shapeArr(r);const on=shapeSel&&shapeSel.tid===terrSel&&shapeSel.list===k&&shapeSel.i===i;
       const d=document.createElement('div');d.className='it'+(on?' on':'');
-      d.innerHTML=`<span style="flex:1">${typeof r==='string'?'🔗 <b>'+esc(r)+'</b> <span class="muted">(dùng chung)</span>':'Đa giác '+(i+1)} <span class="muted">${arr?arr.length:0} điểm</span></span>`+
+      const np=arr&&!Array.isArray(arr)?geomParts(arr).length:0;
+      d.innerHTML=`<span style="flex:1">${typeof r==='string'?(r.startsWith('CLIO:')?'🏛 ':'🔗 ')+'<b>'+esc(r.replace(/^CLIO:/,''))+'</b>':'Đa giác '+(i+1)} <span class="muted">${shapePoints(arr)} điểm${np>1?', '+np+' phần':''}</span></span>`+
         `<button data-a="name" title="Đặt tên để dùng chung cho nhiều lãnh thổ">🔗</button><button data-a="del" class="danger" title="Bỏ khỏi lãnh thổ">×</button>`;
       d.onclick=e=>{const a=e.target.dataset.a;
         if(a==='del'){snapshot();t[k].splice(i,1);shapeSel=null;re({full:true});return;}
         if(a==='name'){const name=prompt('Tên vùng dùng chung (vd INGRIA). Các lãnh thổ khác có thể dùng lại tên này:',typeof r==='string'?r:'');if(!name)return;
           snapshot();if(typeof r!=='string'){if(story.shapes[name]&&!confirm('Đã có vùng "'+name+'". Dùng vùng có sẵn đó?'))return;if(!story.shapes[name])story.shapes[name]=r;}
           t[k][i]=name;re({full:true});return;}
-        shapeSel={tid:terrSel,list:k,i};renderInspector();drawEdit();};
-      L.appendChild(d);});
+        let part=0;if(np>1){const ps=geomParts(arr);ps.forEach((p,j)=>{if(p[0].length>ps[part][0].length)part=j;});}
+        shapeSel={tid:terrSel,list:k,i,part};renderInspector();drawEdit();};
+      L.appendChild(d);
+      if(on&&np>1){const sel_=document.createElement('select');sel_.style.margin='2px 0 6px';
+        sel_.innerHTML=geomParts(arr).map((p,j)=>`<option value="${j}" ${j===shapeSel.part?'selected':''}>Sửa phần ${j+1} (${p[0].length} điểm)</option>`).join('');
+        sel_.onchange=e=>{shapeSel.part=+e.target.value;drawEdit();};L.appendChild(sel_);}
+    });
     const named=Object.keys(story.shapes).filter(n=>!(t[k]||[]).includes(n));
     const b=[[`✏ ${hint}`,()=>{if(!terrSel)return;setMode(k==='add'?'draw-add':'draw-remove');}]];
     if(named.length)b.push(['+ Dùng vùng có tên',()=>{const n=prompt('Nhập tên vùng dùng chung:\n'+named.join(', '));if(!n||!story.shapes[n])return;snapshot();(t[k]=t[k]||[]).push(n);re({full:true});}]);
@@ -491,6 +507,52 @@ function paneTerr(){
   if(shapeSel)out('<div class="note">Đang sửa điểm của vùng: kéo chấm trắng, chấm cam để thêm điểm, Shift+nhấp để xoá điểm. Vùng có tên 🔗 được dùng chung — sửa một chỗ, mọi lãnh thổ dùng nó đều đổi.</div>');
   out('<div class="muted" style="margin-top:10px">Viền vàng nét đứt = vùng của lãnh thổ; viền đỏ = vùng bị trừ. Phần nằm ngoài biển tự bị cắt nên không cần vẽ sát bờ biển.</div>');
 }
+/* ---------------- ranh giới lịch sử Cliopatria (CC BY 4.0) ---------------- */
+const CLIO_SRC='Cliopatria (Seshat Global History Databank), CC BY 4.0';
+let clioIndex=null, clioTopo=null, clioYear=null, clioQuery='', clioPreview=null;
+async function clioLoadIndex(){if(!clioIndex){clioIndex=await (await fetch('data/cliopatria/index.json')).json();}return clioIndex;}
+async function clioGeom(i){
+  if(!clioTopo){toast('Đang tải dữ liệu ranh giới lịch sử (lần đầu, vài MB)…');clioTopo=await (await fetch('data/cliopatria/polities.topo.json')).json();}
+  const g=topojson.feature(clioTopo,clioTopo.objects.polities.geometries[i]).geometry;
+  const rd=c=>typeof c[0]==='number'?[Math.round(c[0]*1e4)/1e4,Math.round(c[1]*1e4)/1e4]:c.map(rd);
+  return {type:g.type,coordinates:rd(g.coordinates)};
+}
+const normTxt=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+function clioPanel(t){
+  out('<h3>🏛 Ranh giới lịch sử (Cliopatria)</h3>');
+  if(clioYear==null){const y=parseInt(resolved().year);clioYear=isNaN(y)?1700:y;}
+  out('<div class="row"></div>');const keep=pane;pane=pane.lastElementChild;
+  field('Năm (âm = TCN)',clioYear,v=>{clioYear=v;renderClio();},'number');
+  field('Tìm tên (vd: Swed, Đại Việt)',clioQuery,v=>{clioQuery=v;renderClio();});
+  pane=keep;
+  out('<div class="list" id="clioList"><div class="muted">Đang tải danh sách…</div></div>');
+  out('<div class="muted">Nhấp một tên để xem trước (viền trắng nét đứt) → "Dùng" để thay ranh giới của lãnh thổ này. Sau đó vẫn sửa được từng điểm. Khi đăng video ghi nguồn: Cliopatria, Seshat (CC BY 4.0).</div>');
+  renderClio();
+}
+async function renderClio(){
+  const el=document.getElementById('clioList');if(!el)return;
+  let idx;try{idx=await clioLoadIndex();}catch(e){el.innerHTML='<div class="muted">Không tải được data/cliopatria/index.json</div>';return;}
+  const y=+clioYear, q=normTxt(clioQuery);
+  const list=idx.map((r,i)=>({i,name:r[0],from:r[1],to:r[2],wiki:r[3]})).filter(r=>r.from<=y&&y<=r.to&&(!q||normTxt(r.name).includes(q)||normTxt(r.wiki).includes(q)));
+  el.innerHTML='';
+  list.slice(0,60).forEach(r=>{const d=document.createElement('div');d.className='it'+(clioPreview&&clioPreview.i===r.i?' on':'');
+    d.innerHTML=`<span style="flex:1">${esc(r.name)} <span class="muted">${r.from}–${r.to}</span></span><button data-a="use">Dùng</button><button data-a="new" title="Tạo lãnh thổ mới từ ranh giới này">+ Mới</button>`;
+    d.onclick=async e=>{const a=e.target.dataset.a;
+      try{const g=await clioGeom(r.i);
+        if(!a){clioPreview={i:r.i,g:eng.fixWinding(g)};renderClio();drawEdit();return;}
+        snapshot();const key=`CLIO:${r.name}@${y}`;story.shapes[key]=g;
+        let tid=terrSel;
+        if(a==='new'||!tid){tid=uniqueId(normTxt(r.name).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+y,x=>story.territories[x]);
+          story.territories[tid]={faction:facIds()[0]||'',label:r.name};}
+        const tt=story.territories[tid];delete tt.countries;tt.add=[key];delete tt.remove;tt.source=CLIO_SRC;
+        if(!tt.labelAt){const c=d3.geoCentroid(eng.fixWinding(g));tt.labelAt=[r3(c[0]),r3(c[1])];}
+        terrSel=tid;clioPreview=null;shapeSel=null;ensureTerrInScene(tid);changed({territories:true});toast('Đã dùng ranh giới '+r.name+' ('+y+') cho lãnh thổ '+tid+'.');
+      }catch(err){toast('Lỗi tải ranh giới: '+err.message);}};
+    el.appendChild(d);});
+  if(!list.length)el.innerHTML=`<div class="muted">Không có chính thể nào khớp ở năm ${y}.</div>`;
+  else if(list.length>60)el.insertAdjacentHTML('beforeend',`<div class="muted">… còn ${list.length-60} kết quả, hãy gõ thêm để lọc.</div>`);
+}
+
 const FLAG_TYPES=[['nordic','Chữ thập Bắc Âu'],['cross','Chữ thập giữa'],['saltire','Chữ X'],['stripes-h','Sọc ngang'],['stripes-v','Sọc dọc'],['circle','Hình tròn'],['star','Ngôi sao'],['crescent','Trăng lưỡi liềm'],['letter','Chữ cái'],['image','Ảnh (huy hiệu)'],['solid','Một màu']];
 const FLAG_PARAMS={nordic:['bg','cross'],cross:['bg','cross'],saltire:['bg','cross'],'stripes-h':['colors'],'stripes-v':['colors'],circle:['bg','fg'],star:['bg','fg'],crescent:['bg','fg'],letter:['bg','fg','text'],image:['src','zoom','bg'],solid:['bg']};
 const PARAM_NAME={bg:'Màu nền',cross:'Màu chữ thập',fg:'Màu hình',colors:'Các màu sọc (cách nhau dấu phẩy)',text:'Chữ',src:'Đường dẫn ảnh (vd images/eagle.png)',zoom:'Phóng ảnh'};

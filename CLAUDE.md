@@ -11,6 +11,8 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
    - Mỗi cảnh chỉ tô các lãnh thổ đang được nhắc tới.
    - Danh nhân có ảnh hình thoi trên bản đồ, kèm `card:true` ở lần xuất hiện chính.
 3. **Tạo** `stories/<slug>/story.json` theo `docs/story-format.md`, rồi thêm vào `stories/index.json`.
+   - **Ranh giới lãnh thổ: luôn nhập từ Cliopatria trước** (`node tools/cliopatria.js search <năm> <tên>`, rồi `import`). Mỗi mốc năm quan trọng nhập một bản, vì ranh giới thay đổi theo thời gian. Chỉ vẽ tay hoặc ghép nước hiện đại khi Cliopatria không có, và ghi rõ là ước lượng.
+   - Thêm `credits` vào story (Cliopatria CC BY 4.0, Natural Earth, credit chân dung).
    - **Dùng lại ranh giới có sẵn** trong các story khác (`territories`, `shapes`) trước khi vẽ mới.
    - Vùng vẽ mới phải đánh dấu là ước lượng trong lời dẫn hoặc khi báo lại cho người dùng.
 4. **Ảnh**: `python3 tools/fetch_image.py "File:<tên trên Commons>" stories/<slug>/images/<id>.jpg`.
@@ -29,6 +31,8 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 
 ## Độ chính xác (bắt buộc kiểm tra)
 - Toạ độ địa danh, pháo đài, cầu, bến đò: lấy từ nguồn có toạ độ (Wikipedia/Wikidata) và kiểm tra lại trên ảnh xuất ra.
+- Phép chiếu là **đồng diện tích** (diện tích đúng tỉ lệ); đừng đổi sang phép chiếu khác nếu người dùng không yêu cầu.
+- Sông của dữ liệu nền **tắt mặc định**, vì người dùng muốn bản đồ gọn. Chỉ bật `dataRivers` khi sông là một phần của câu chuyện.
 - Bản đồ nền là Natural Earth **hiện đại**, độ chính xác khoảng 1–2 km (bảng ở `docs/story-format.md`, mục 9). Ở cảnh cận trận đánh:
   - bật `scaleBar`;
   - sông nhỏ và địa hình thì vẽ bằng `terrain` theo sơ đồ trận đánh, hoặc nhờ người dùng bấm 🌊 OSM trong Studio. Máy chủ OSM có thể bị chặn từ môi trường cloud.
@@ -48,4 +52,4 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 ## Lưu ý
 - Lãnh thổ = `countries` (tên Natural Earth bằng tiếng Anh) + `add` − `remove`. Đa giác có thể là mảng toạ độ, hoặc tên một vùng trong `shapes` để dùng chung giữa nhiều lãnh thổ.
 - Trình bày trung lập; không bịa chi tiết để hình đẹp hơn.
-- Ghi nguồn dữ liệu khi đăng video: Natural Earth; credit chân dung; "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.
+- Ghi nguồn dữ liệu khi đăng video: Cliopatria, Seshat Global History Databank (CC BY 4.0); Natural Earth; credit chân dung; "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.

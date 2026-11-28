@@ -10,6 +10,7 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
 - **Nếu không có repo**: copy `assets/project-template/` thành thư mục dự án (cấu trúc giống hệt repo) rồi làm tương tự. Không có Studio để chỉnh trực quan, nên phải tự kiểm tra kỹ bằng ảnh xuất ra.
 
 ## Phong cách (giữ nguyên trong mọi video)
+- **Phép chiếu đồng diện tích** (diện tích các nước đúng tỉ lệ thật). Sông dữ liệu tắt mặc định cho bản đồ gọn.
 - **Nền và lãnh thổ:** nền tối; lãnh thổ màu đậm, viền kem. **Chỉ tô màu vùng đang được nhắc tới**; phần còn lại để xám.
 - **Đạo quân:** token tròn viền kem, bên trong là cờ của phe; xếp cụm, hàng hoặc vòng cung, kèm hộp quân số.
 - **Danh nhân:** ảnh hình thoi trên bản đồ, kèm thẻ chân dung lớn bên phải (tên chữ nghiêng, năm màu vàng, credit).
@@ -25,7 +26,10 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
    - Cảnh cận: trận đánh với token, `terrain`.
    - Diễn biến: `extends`, mỗi bước một ảnh.
    - Mỗi cảnh làm đúng một việc.
-4. **Viết** `stories/<slug>/story.json` theo `references/story-format.md`, rồi thêm vào `stories/index.json`. Dùng lại `territories` và `shapes` của các story có sẵn trước khi vẽ mới.
+4. **Viết** `stories/<slug>/story.json` theo `references/story-format.md`, rồi thêm vào `stories/index.json`.
+   - **Ranh giới lãnh thổ: nhập từ Cliopatria** (dữ liệu sử học, CC BY 4.0): `node tools/cliopatria.js search <năm> <tên>`, rồi `node tools/cliopatria.js import <năm> "<Tên>" stories/<slug>/story.json --territory <id> --faction <phe> --label "<nhãn>"`. Mỗi mốc năm quan trọng nhập một bản riêng.
+   - Chỉ vẽ tay khi Cliopatria không có, và ghi rõ là ước lượng.
+   - Dùng lại `territories`/`shapes` có sẵn trước khi tạo mới.
 5. **Ảnh**: `python3 tools/fetch_image.py "File:…" stories/<slug>/images/<id>.jpg`. Ưu tiên ảnh Public domain và ghi credit.
 6. **Xuất**: `node tools/render.js stories/<slug>` cho PNG và `script.md`; thêm `--video --hold 6` cho MP4. Cần Playwright: `npm i playwright && npx playwright install chromium`.
 7. **Tự kiểm tra từng PNG**:
@@ -36,7 +40,7 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
    - Gửi PNG, `script.md`, MP4.
    - Nếu làm trong repo: đẩy lên một nhánh và mời người dùng duyệt, chỉnh trong Studio.
    - Ghi rõ vùng nào là ranh giới ước lượng, số liệu nào còn tranh cãi.
-   - Nguồn dữ liệu cần ghi trong mô tả video: Natural Earth; credit chân dung; thêm "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.
+   - Nguồn dữ liệu cần ghi trong mô tả video: Cliopatria, Seshat Global History Databank (CC BY 4.0); Natural Earth; credit chân dung; thêm "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.
 
 ## Nguyên tắc nội dung
 - Trung lập: nêu động cơ của cả hai phía; với chủ đề còn tranh cãi, nêu các cách nhìn khác nhau.
@@ -44,6 +48,6 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
 - Màu mỗi phe giữ nguyên trong cả video. Không bịa chi tiết để hình đẹp hơn.
 
 ## Tệp
-- `assets/project-template/`: engine, `player.html`, `tools/render.js`, `tools/fetch_image.py`, story mẫu (Đại chiến Bắc Âu).
+- `assets/project-template/`: engine, `player.html`, `tools/render.js`, `tools/fetch_image.py`, `tools/cliopatria.js`, `data/cliopatria/` (ranh giới lịch sử), story mẫu (Đại chiến Bắc Âu).
 - `references/story-format.md`: mọi trường của `story.json`.
 - `references/storytelling-framework.md`: mạch truyện, phân tích chiến lược, viết lời dẫn.

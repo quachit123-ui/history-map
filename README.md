@@ -50,6 +50,7 @@ Studio tự lưu nháp trong trình duyệt. Nếu lỡ đóng tab, lần sau m�
 | Tô màu lãnh thổ trong cảnh | Tab **Cảnh**, tích các lãnh thổ cần tô |
 | Sửa ranh giới | Tab **Lãnh thổ**: chọn nước hiện đại trên bản đồ, vẽ vùng thêm, vẽ vùng bớt |
 | Thước tỉ lệ km | Tab **Cảnh**, tích "Hiện thước tỉ lệ" |
+| Ranh giới lịch sử chính xác | Tab **Lãnh thổ**, mục 🏛: nhập năm, tìm tên, rồi bấm **Dùng** (hoặc **+ Mới**) |
 | Sông, suối thật cho cảnh cận | Phóng gần rồi bấm **🌊 Sông thật (OSM)** |
 | Ẩn hồ chứa hiện đại | **🚫 Ẩn hồ hiện đại**, rồi nhấp vào hồ |
 | Đối chiếu ranh giới lịch sử | Ô **Tham khảo ranh giới** trên thanh công cụ: chọn năm, rê chuột để xem tên vùng |
@@ -68,8 +69,10 @@ engine/             Bộ vẽ dùng chung + thư viện, dữ liệu bản đồ
 studio/             Giao diện Studio
 stories/<tên>/      story.json + images/ (chân dung, huy hiệu, CREDITS.md)
 stories/index.json  Danh sách câu chuyện hiện trong Studio
+data/cliopatria/    Ranh giới lịch sử Cliopatria (CC BY 4.0)
 tools/render.js     Xuất PNG / MP4
 tools/fetch_image.py  Tải chân dung, cờ từ Wikimedia Commons kèm credit
+tools/cliopatria.js   Tra cứu và nhập ranh giới lịch sử vào story
 skill/              Skill "map-storytelling" cho Claude
 docs/story-format.md  Mô tả đầy đủ định dạng story.json
 ```
@@ -87,10 +90,18 @@ node tools/render.js stories/great-northern-war --video --hold 6
 ```
 
 ## Nguồn dữ liệu và giấy phép
+- **Ranh giới lịch sử**: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History Databank, giấy phép **CC BY 4.0**, lưu ở `data/cliopatria/` (xem README trong đó). Khi đăng video **phải ghi**: "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)".
 - **Biên giới, bờ biển, sông, hồ**: [Natural Earth](https://www.naturalearthdata.com/) 1:50m và 1:10m, public domain, không bắt buộc ghi nguồn. Biên giới lấy qua gói `world-atlas` (ISC, xem `engine/lib/WORLD-ATLAS-LICENSE.txt`). Đã loại bỏ các hồ chứa nhân tạo.
 - **Sông chi tiết nhập bằng nút 🌊 trong Studio**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, giấy phép ODbL. Câu chuyện nào dùng dữ liệu này thì khi đăng video phải ghi "© OpenStreetMap contributors" trong phần mô tả.
 - **Lớp tham khảo ranh giới lịch sử trong Studio**: [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). Chỉ được tải về để xem đối chiếu, **không lưu** vào repo hay story.
 - **Font**: Be Vietnam Pro, SIL Open Font License (`engine/fonts/OFL-LICENSE.txt`).
 - **Thư viện**: d3, topojson-client (ISC).
 - **Chân dung**: xem `stories/<tên>/images/CREDITS.md` của từng câu chuyện.
-- **Ranh giới lịch sử** trong các câu chuyện là **ước lượng**, cần đối chiếu nguồn sử liệu trước khi công bố. Bảng độ chính xác từng loại dữ liệu nằm ở `docs/story-format.md`, mục 9.
+- Ranh giới lịch sử, kể cả của Cliopatria, vẫn chỉ là **một cách nhìn**. Với giai đoạn tranh chấp hoặc thời cổ, nên đối chiếu thêm các nguồn sử liệu khác.
+
+## Bản đồ đúng tỉ lệ
+Bản đồ dùng **phép chiếu đồng diện tích**: mọi nước được vẽ với diện tích đúng tỉ lệ thật.
+- **Cảnh khu vực:** Lambert Azimuthal Equal-Area, đặt tâm ở giữa cảnh.
+- **Cảnh toàn cầu:** Equal Earth.
+
+So với phép chiếu cũ (nhìn từ vệ tinh), ở cảnh rộng châu Á cũ, Nhật Bản bị vẽ nhỏ đi khoảng 15%, Iran 13%, Pháp 13%. Phép chiếu mới đưa sai lệch diện tích về 0%. Bảng độ chính xác từng loại dữ liệu nằm ở `docs/story-format.md`, mục 9.
