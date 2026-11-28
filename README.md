@@ -49,6 +49,10 @@ Studio tự lưu nháp trong trình duyệt. Nếu lỡ đóng tab, lần sau m�
 | Diễn biến trận theo từng bước | **+ Bước tiếp**: cảnh mới kế thừa cảnh trước, chỉ cần thêm mũi tên mới |
 | Tô màu lãnh thổ trong cảnh | Tab **Cảnh**, tích các lãnh thổ cần tô |
 | Sửa ranh giới | Tab **Lãnh thổ**: chọn nước hiện đại trên bản đồ, vẽ vùng thêm, vẽ vùng bớt |
+| Thước tỉ lệ km | Tab **Cảnh**, tích "Hiện thước tỉ lệ" |
+| Sông, suối thật cho cảnh cận | Phóng gần rồi bấm **🌊 Sông thật (OSM)** |
+| Ẩn hồ chứa hiện đại | **🚫 Ẩn hồ hiện đại**, rồi nhấp vào hồ |
+| Đối chiếu ranh giới lịch sử | Ô **Tham khảo ranh giới** trên thanh công cụ: chọn năm, rê chuột để xem tên vùng |
 | Hoàn tác, làm lại | Ctrl+Z, Ctrl+Y |
 | Xoá đối tượng | Delete |
 | Chuyển cảnh | PageUp, PageDown |
@@ -83,9 +87,10 @@ node tools/render.js stories/great-northern-war --video --hold 6
 ```
 
 ## Nguồn dữ liệu và giấy phép
-- **Biên giới quốc gia**: [Natural Earth](https://www.naturalearthdata.com/) 1:50m (public domain), qua gói `world-atlas`.
-- **Hồ lớn**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, giấy phép ODbL, qua gói `geo-maps`. Khi đăng video cần ghi "© OpenStreetMap contributors" trong phần mô tả.
-- **Font**: Be Vietnam Pro, giấy phép SIL Open Font License (`engine/fonts/OFL-LICENSE.txt`).
-- **Thư viện**: d3 (ISC), topojson-client (ISC).
+- **Biên giới, bờ biển, sông, hồ**: [Natural Earth](https://www.naturalearthdata.com/) 1:50m và 1:10m, public domain, không bắt buộc ghi nguồn. Biên giới lấy qua gói `world-atlas` (ISC, xem `engine/lib/WORLD-ATLAS-LICENSE.txt`). Đã loại bỏ các hồ chứa nhân tạo.
+- **Sông chi tiết nhập bằng nút 🌊 trong Studio**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, giấy phép ODbL. Câu chuyện nào dùng dữ liệu này thì khi đăng video phải ghi "© OpenStreetMap contributors" trong phần mô tả.
+- **Lớp tham khảo ranh giới lịch sử trong Studio**: [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). Chỉ được tải về để xem đối chiếu, **không lưu** vào repo hay story.
+- **Font**: Be Vietnam Pro, SIL Open Font License (`engine/fonts/OFL-LICENSE.txt`).
+- **Thư viện**: d3, topojson-client (ISC).
 - **Chân dung**: xem `stories/<tên>/images/CREDITS.md` của từng câu chuyện.
-- **Ranh giới lịch sử** trong các câu chuyện là **ước lượng**, cần đối chiếu nguồn sử liệu trước khi công bố.
+- **Ranh giới lịch sử** trong các câu chuyện là **ước lượng**, cần đối chiếu nguồn sử liệu trước khi công bố. Bảng độ chính xác từng loại dữ liệu nằm ở `docs/story-format.md`, mục 9.

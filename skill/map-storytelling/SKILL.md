@@ -36,7 +36,7 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
    - Gửi PNG, `script.md`, MP4.
    - Nếu làm trong repo: đẩy lên một nhánh và mời người dùng duyệt, chỉnh trong Studio.
    - Ghi rõ vùng nào là ranh giới ước lượng, số liệu nào còn tranh cãi.
-   - Nguồn dữ liệu cần ghi trong mô tả video: Natural Earth; hồ © OpenStreetMap contributors (ODbL); credit chân dung.
+   - Nguồn dữ liệu cần ghi trong mô tả video: Natural Earth; credit chân dung; thêm "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.
 
 ## Nguyên tắc nội dung
 - Trung lập: nêu động cơ của cả hai phía; với chủ đề còn tranh cãi, nêu các cách nhìn khác nhau.

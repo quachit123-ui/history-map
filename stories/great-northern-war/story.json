@@ -38,7 +38,7 @@
       "labelAt": [45,60.5],
       "labelSize": 72,
       "countries": ["Russia"],
-      "add": ["LEFT_BANK_UA"],
+      "add": ["LEFT_BANK_UA","KYIV"],
       "remove": ["INGRIA","KARELIA","NOT_RUSSIA_SOUTH","KALININGRAD"]
     },
     "denmark1700": {
@@ -56,7 +56,7 @@
       "labelSize": 44,
       "countries": ["Poland","Lithuania","Belarus"],
       "add": ["RIGHT_BANK_UA","COURLAND","SAXONY"],
-      "remove": ["SILESIA","BRANDENBURG_PL","DUCAL_PRUSSIA"]
+      "remove": ["SILESIA","BRANDENBURG_PL","DUCAL_PRUSSIA","KYIV"]
     },
     "russia1721": {
       "faction": "russia",
@@ -64,7 +64,7 @@
       "labelAt": [45,60.5],
       "labelSize": 72,
       "countries": ["Russia","Estonia"],
-      "add": ["LEFT_BANK_UA","LIVONIA","INGRIA","KARELIA"],
+      "add": ["LEFT_BANK_UA","LIVONIA","INGRIA","KARELIA","KYIV"],
       "remove": ["NOT_RUSSIA_SOUTH","KALININGRAD"]
     },
     "sweden1721": {
@@ -108,9 +108,11 @@
     "BRANDENBURG_PL": [[14.1,54],[16.8,54.6],[17.5,54],[16.5,52.6],[15,52.2],[14.1,52.6]],
     "DUCAL_PRUSSIA": [[19.3,54.4],[22.8,54.4],[22.8,53.6],[20.5,53.3],[19.2,53.6]],
     "SAXONY": [[11.9,51.6],[13.2,51.9],[14.9,51.5],[14.9,50.9],[12.3,50.2],[11.9,50.6]],
-    "SCHLESWIG": [[8.5,54.9],[10.9,54.4],[11.1,53.9],[9.9,53.6],[8.6,54]]
+    "SCHLESWIG": [[8.5,54.9],[10.9,54.4],[11.1,53.9],[9.9,53.6],[8.6,54]],
+    "KYIV": [[30.15,50.28],[30.95,50.28],[30.95,50.68],[30.15,50.68]]
   },
   "lakes": [],
+  "hiddenLakes": [[28,59.25]],
   "scenes": [
     {
       "id": "toan-canh",
@@ -140,7 +142,7 @@
       "narration": "Thấy vua Thụy Điển mới 18 tuổi, Đan Mạch, Sachsen–Ba Lan và Nga lập liên minh và tấn công cùng lúc từ ba hướng."
     },
     {
-      "id": "narva",
+      "id": "narva-hanh-quan",
       "year": "1700",
       "heading": "",
       "bbox": [24.2,58,29.6,60],
@@ -150,34 +152,96 @@
         {"name":"Pärnu","at":[24.5,58.38],"type":"city","anchor":"bottom"}
       ],
       "armies": [
-        {
-          "faction": "russia",
-          "at": [27.98,59.35],
-          "n": 5,
-          "formation": "arc",
-          "angle": 180,
-          "label": "35 000",
-          "labelAt": "below"
-        },
-        {
-          "faction": "sweden",
-          "at": [27.3,59.33],
-          "n": 3,
-          "formation": "line",
-          "angle": 70,
-          "label": "10 000"
-        }
+        {"faction":"sweden","at":[27,59.33],"n":3,"formation":"line","angle":0,"label":"10 000"}
       ],
       "arrows": [
-        {"faction":"sweden","path":[[24.6,58.45],[25.1,59],[26.2,59.3],[27.05,59.33]]}
-      ],
-      "battles": [
-        {"at":[27.66,59.37]}
+        {"faction":"sweden","path":[[24.6,58.45],[25.1,59],[26.2,59.3],[26.8,59.33]]}
       ],
       "people": [
         {"id":"charles12","at":[26.3,58.75],"card":true}
       ],
-      "narration": "Tháng 11/1700, Charles XII hành quân thần tốc từ Pärnu với khoảng 10.000 quân, tấn công 35.000 quân Nga đang vây Narva giữa bão tuyết — và thắng lớn."
+      "narration": "Tháng 11/1700, Charles XII đổ bộ ở Pärnu rồi hành quân thần tốc khoảng 250 km về phía đông với chừng 10.000 quân để giải vây Narva."
+    },
+    {
+      "id": "tran-narva",
+      "year": "1700",
+      "heading": "Trận Narva",
+      "scaleBar": true,
+      "bbox": [28.02,59.33,28.3,59.42],
+      "territories": ["russia1700","sweden1700"],
+      "terrain": [
+        {
+          "type": "river",
+          "label": "Sông Narva",
+          "labelPos": 0.25,
+          "path": [[28.1,59.28],[28.16,59.33],[28.2,59.365],[28.205,59.38],[28.17,59.41],[28.1,59.44]]
+        },
+        {
+          "type": "redoubts",
+          "faction": "russia",
+          "points": [[28.19,59.405],[28.155,59.4],[28.13,59.385],[28.125,59.37],[28.135,59.355],[28.16,59.345],[28.185,59.34]]
+        }
+      ],
+      "places": [
+        {"name":"Narva","at":[28.198,59.378],"type":"fort","anchor":"right"},
+        {"name":"Ivangorod","at":[28.214,59.369],"type":"fort","anchor":"bottom"}
+      ],
+      "armies": [
+        {
+          "faction": "russia",
+          "at": [28.165,59.373],
+          "n": 5,
+          "formation": "arc",
+          "angle": 180,
+          "label": "~35 000",
+          "labelAt": "below",
+          "size": 24
+        },
+        {
+          "faction": "sweden",
+          "at": [28.06,59.37],
+          "n": 3,
+          "formation": "line",
+          "angle": 90,
+          "label": "~10 500",
+          "size": 24
+        }
+      ],
+      "arrows": [
+        {
+          "faction": "sweden",
+          "path": [[28.075,59.385],[28.1,59.388],[28.125,59.385]],
+          "label": "Cánh bắc",
+          "labelPos": 0.2
+        },
+        {
+          "faction": "sweden",
+          "path": [[28.075,59.358],[28.1,59.355],[28.128,59.36]],
+          "label": "Cánh nam",
+          "labelPos": 0.2
+        }
+      ],
+      "people": [
+        {"id":"charles12","at":[28.045,59.395]}
+      ],
+      "narration": "30/11/1700: quân Nga đóng trong chiến luỹ dài hình vòng cung bao lấy Narva ở bờ tây sông. Lợi dụng bão tuyết thổi thẳng vào mặt quân Nga, quân Thụy Điển chia hai mũi đánh vào giữa chiến tuyến và chọc thủng nó."
+    },
+    {
+      "id": "narva-thang-loi",
+      "extends": "tran-narva",
+      "arrows": [
+        {
+          "faction": "russia",
+          "style": "dashed",
+          "path": [[28.15,59.395],[28.18,59.4],[28.2,59.395]],
+          "label": "Tháo chạy qua cầu",
+          "labelPos": 0.3
+        }
+      ],
+      "battles": [
+        {"at":[28.13,59.372]}
+      ],
+      "narration": "Chiến tuyến Nga bị cắt đôi. Quân Nga chen nhau chạy qua cây cầu phao bắc qua sông Narva, cầu sập. Thụy Điển thắng lớn dù quân số ít hơn ba lần."
     },
     {
       "id": "poltava",
@@ -263,7 +327,8 @@
       "people": [
         {"id":"charles12","at":[34.395,49.6]}
       ],
-      "narration": "Rạng sáng 8/7/1709: Charles XII bị thương ở chân, chỉ huy trên cáng. Bộ binh Thụy Điển lao qua hệ thống đồn luỹ của Nga để đánh vào doanh trại chính."
+      "narration": "Rạng sáng 8/7/1709: Charles XII bị thương ở chân, chỉ huy trên cáng. Bộ binh Thụy Điển lao qua hệ thống đồn luỹ của Nga để đánh vào doanh trại chính.",
+      "scaleBar": true
     },
     {
       "id": "poltava-phan-cong",

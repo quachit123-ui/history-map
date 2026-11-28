@@ -78,6 +78,7 @@ function showScene(i){idx=Math.max(0,Math.min(story.scenes.length-1,i));sel=null
 function drawEdit(){
   const L=eng.editLayer; L.selectAll('*').remove();
   const P=ll=>eng.visible(ll)?eng.project(ll):null;
+  drawReference(L);
   // viền lãnh thổ đang sửa
   if(tab==='terr'&&terrSel&&story.territories[terrSel]){
     const parts=eng.territoryParts(terrSel);
@@ -110,7 +111,7 @@ function editableRing(){
   if(tab==='terr'&&shapeSel){const t=story.territories[shapeSel.tid];const r=t&&t[shapeSel.list]&&shapeArr(t[shapeSel.list][shapeSel.i]);return r?{pts:r,closed:true,shape:true}:null;}
   const s=selInfo(); if(!s)return null;
   if(s.kind==='arrows')return {pts:s.obj.path,closed:false};
-  if(s.kind==='terrain'){const t=s.obj;if(t.area)return {pts:t.area,closed:true};return {pts:t.path||t.points,closed:false,dots:t.type==='redoubts'};}
+  if(s.kind==='terrain'){const t=s.obj;if(t.area)return {pts:t.area,closed:true};if(t.paths)return null;return {pts:t.path||t.points,closed:false,dots:t.type==='redoubts'};}
   return null;
 }
 
@@ -128,6 +129,7 @@ function onDown(e){
     else drag={type:'vertex',i:+i,ring};
     capture(e);return;}
   if(mode==='pick-country'){pickCountry(ll);return;}
+  if(mode==='hide-lake'){toggleLake(ll);return;}
   if(mode.startsWith('add-')||mode.startsWith('draw-')){addAt(ll,e);return;}
   const el=e.target.closest&&e.target.closest('[data-ref]');
   if(el){sel={key:el.getAttribute('data-ref')};
@@ -136,7 +138,7 @@ function onDown(e){
     if(tab!=='scene'&&tab!=='terr')tab='scene';
     renderInspector();drawEdit();
     snapshot();
-    if(s&&(s.kind==='arrows'||s.kind==='terrain'))drag={type:'whole',last:ll,pts:editableRing().pts,moved:false};
+    if(s&&(s.kind==='arrows'||s.kind==='terrain')){const rg=editableRing();drag=rg?{type:'whole',last:ll,pts:rg.pts,moved:false}:null;if(!drag){undo.pop();updateUndo();}}
     else if(s){const key=s.kind==='terrLabel'?'labelAt':'at';const q=eng.project(s.obj[key]);drag={type:'point',arr:s.obj[key],off:[p[0]-q[0],p[1]-q[1]],moved:false,terr:s.kind==='terrLabel'};}
     capture(e);return;}
   // nền: bỏ chọn + kéo để di chuyển khung nhìn
@@ -146,8 +148,9 @@ function onDown(e){
 function capture(e){$('#stage').setPointerCapture(e.pointerId);}
 function onMove(e){
   const p=toStage(e),ll=eng.invert(p);
-  if(ll){$('#stPos').innerHTML=`<b>${ll[0].toFixed(3)}, ${ll[1].toFixed(3)}</b> (lon, lat)`;
-    if(mode==='pick-country'||!drag){const c=eng.countryAt(ll);$('#stCountry').innerHTML=c?'Nước hiện đại: <b>'+esc(c)+'</b>':'';}}
+  if(ll){const k=eng.kmPerPx();$('#stPos').innerHTML=`<b>${ll[0].toFixed(3)}, ${ll[1].toFixed(3)}</b> (lon, lat)`+(k?` · 1 px ≈ ${k<1?Math.round(k*1000)+' m':k.toFixed(1)+' km'}`+(k<eng.PRECISE_KM_PER_PX?' · <span style="color:#e0a33a">phóng gần hơn độ chính xác bản đồ nền (~1–2 km) — dùng 🌊 OSM cho sông/hồ</span>':''):'');
+    if(mode==='pick-country'||!drag){const c=eng.countryAt(ll),rf=refAt(ll);
+      $('#stCountry').innerHTML=(c?'Nước hiện đại: <b>'+esc(c)+'</b>':'')+(rf?' &nbsp;·&nbsp; Tham khảo '+esc(refYear)+': <b>'+esc(rf)+'</b>':'');}}
   if(!drag)return;
   if(drag.type==='pan'){const c=drag.cam,k=180/Math.PI/c.scale;
     eng.setCamera({...c,lon:c.lon-(p[0]-drag.start[0])*k/Math.max(.2,Math.cos(c.lat*Math.PI/180)),lat:Math.max(-85,Math.min(85,c.lat+(p[1]-drag.start[1])*k))});drawEdit();return;}
@@ -176,7 +179,7 @@ function onDbl(){if(drawing)finishDrawing();}
 
 /* ---------------- thêm đối tượng ---------------- */
 const ADD_LABEL={'add-place':'Địa danh','add-army':'Đạo quân','add-battle':'Trận đánh','add-person':'Nhân vật','add-arrow':'Mũi tên','add-river':'Sông',
-  'add-redoubts':'Đồn luỹ','add-forest':'Rừng','add-marsh':'Đầm lầy','add-zone':'Vùng','draw-add':'Vẽ vùng thêm','draw-remove':'Vẽ vùng bớt','pick-country':'Chọn nước'};
+  'add-redoubts':'Đồn luỹ','hide-lake':'Ẩn hồ hiện đại','add-forest':'Rừng','add-marsh':'Đầm lầy','add-zone':'Vùng','draw-add':'Vẽ vùng thêm','draw-remove':'Vẽ vùng bớt','pick-country':'Chọn nước'};
 function own(list){const sc=scene();if(!Array.isArray(sc[list]))sc[list]=[];return sc[list];}
 function selectNew(list,obj){eng.refresh();const r=[...eng.refs().entries()].find(([k,v])=>v.obj===obj);sel=r?{key:r[0]}:null;}
 function addAt(ll,e){
@@ -211,6 +214,15 @@ function pickCountry(ll){
   snapshot();t.countries=t.countries||[];const i=t.countries.indexOf(c);if(i>=0)t.countries.splice(i,1);else t.countries.push(c);
   ensureTerrInScene(terrSel);changed({territories:true});toast((i>=0?'Bỏ ':'Thêm ')+c);
 }
+// ẩn/hiện một hồ của dữ liệu nền (hồ chứa hiện đại không tồn tại ở thời điểm câu chuyện)
+function toggleLake(ll){
+  const lk=eng.lakeAt(ll), hid=story.hiddenLakes||[];
+  if(!lk){toast('Không có hồ nào ở điểm này.');return;}
+  const i=hid.findIndex(p=>eng.lakeHas(lk,p));
+  snapshot();
+  if(i>=0){hid.splice(i,1);if(hid.length)story.hiddenLakes=hid;else delete story.hiddenLakes;changed();toast('Đã hiện lại hồ.');return;}
+  story.hiddenLakes=[...hid,[r3(ll[0]),r3(ll[1])]];changed();toast('Đã ẩn hồ này trong cả câu chuyện. Nhấp lại chỗ đó để hiện lại.');
+}
 function ensureTerrInScene(tid){const sc=scene();sc.territories=sc.territories||[];if(!resolved().territories||!resolved().territories.includes(tid))sc.territories.push(tid);}
 function deleteSelected(){
   const s=selInfo();if(!s)return;
@@ -222,23 +234,80 @@ function deleteSelected(){
 
 /* ---------------- công cụ ---------------- */
 const TOOLS=[['select','✋ Chọn / kéo'],null,['add-place','📍 Địa danh'],['add-army','⬤ Quân'],['add-battle','💥 Trận'],['add-person','◆ Nhân vật'],['add-arrow','➜ Mũi tên'],null,
-  ['add-river','〰 Sông'],['add-forest','🌲 Rừng'],['add-marsh','≋ Đầm'],['add-zone','▭ Vùng'],['add-redoubts','◇ Đồn luỹ'],null,['cam-set','📷 Chốt khung nhìn'],['cam-reset','↺ Khung đã chốt']];
+  ['add-river','〰 Sông'],['add-forest','🌲 Rừng'],['add-marsh','≋ Đầm'],['add-zone','▭ Vùng'],['add-redoubts','◇ Đồn luỹ'],null,['cam-set','📷 Chốt khung nhìn'],['cam-reset','↺ Khung đã chốt'],null,['osm-rivers','🌊 Sông thật (OSM)'],['hide-lake','🚫 Ẩn hồ hiện đại']];
 function renderTools(){
-  $('#tools').innerHTML=TOOLS.map(t=>t?`<button data-mode="${t[0]}" class="${mode===t[0]?'on':''}">${t[1]}</button>`:'<span class="sep"></span>').join('');
+  $('#tools').innerHTML=TOOLS.map(t=>t?`<button data-mode="${t[0]}" class="${mode===t[0]?'on':''}">${t[1]}</button>`:'<span class="sep"></span>').join('')+
+    `<select id="refYear" title="Lớp tham khảo ranh giới lịch sử (historical-basemaps, GPL-3.0) — chỉ hiển thị để đối chiếu, không lưu vào story" style="width:auto">${refOptions()}</select>`;
+  $('#refYear').onchange=e=>setReference(e.target.value);
   $('#tools').querySelectorAll('button').forEach(b=>b.onclick=()=>{
     const m=b.dataset.mode;
     if(m==='cam-set'){snapshot();scene().bbox=eng.viewBBox(resolved());changed();toast('Đã chốt khung nhìn cho cảnh '+scene().id);return;}
     if(m==='cam-reset'){eng.show(idx,false);drawEdit();return;}
+    if(m==='osm-rivers'){importOsmRivers();return;}
     setMode(mode===m&&m!=='select'?'select':m);
   });
 }
 const HINT={select:'Kéo đối tượng để di chuyển · kéo nền để xoay bản đồ · lăn chuột để phóng to/thu nhỏ · Delete để xoá · Shift+nhấp vào điểm để xoá điểm',
   single:'Nhấp lên bản đồ để đặt.',line:'Nhấp từng điểm, nhấp đúp hoặc Enter để kết thúc, Esc để huỷ.',
-  'pick-country':'Nhấp vào một nước hiện đại để thêm/bỏ khỏi lãnh thổ đang chọn. Nhấp lại nút để thoát.'};
+  'pick-country':'Nhấp vào một nước hiện đại để thêm/bỏ khỏi lãnh thổ đang chọn. Nhấp lại nút để thoát.',
+  'hide-lake':'Nhấp vào một hồ để ẩn nó (vd hồ chứa xây sau thời điểm câu chuyện). Nhấp lại chỗ đó để hiện lại.'};
 function setMode(m){mode=m;drawing=null;renderTools();drawEdit();
-  const h=m==='select'?HINT.select:m==='pick-country'?HINT['pick-country']:['add-place','add-army','add-battle','add-person'].includes(m)?HINT.single:HINT.line;
+  const h=m==='select'?HINT.select:HINT[m]?HINT[m]:['add-place','add-army','add-battle','add-person'].includes(m)?HINT.single:HINT.line;
   $('#stMode').innerHTML=`<b>${esc(ADD_LABEL[m]||'Chọn')}</b> — ${esc(h)}`;
   if(tab==='terr')renderInspector();
+}
+
+/* ---------------- lớp tham khảo ranh giới lịch sử ---------------- */
+// Nguồn: github.com/aourednik/historical-basemaps (GPL-3.0). Tải trực tiếp khi xem, KHÔNG lưu vào story/repo.
+const REF_BASE='https://raw.githubusercontent.com/aourednik/historical-basemaps/master/';
+let refIndex=null, refYear='', refFeatures=null;
+function refOptions(){
+  const ys=refIndex?refIndex.map(x=>x.year):[];
+  return `<option value="">Tham khảo ranh giới: tắt</option>`+(refIndex?'':`<option value="load">Tải danh sách năm…</option>`)+
+    ys.map(y=>`<option value="${y}" ${String(y)===refYear?'selected':''}>Tham khảo năm ${y<0?(-y)+' TCN':y}</option>`).join('');
+}
+async function setReference(v){
+  if(v==='load'){try{refIndex=(await (await fetch(REF_BASE+'index.json')).json()).years;}catch(e){toast('Không tải được danh sách năm tham khảo.');refIndex=null;}renderTools();return;}
+  refYear=v;refFeatures=null;drawEdit();if(!v){renderTools();return;}
+  const it=refIndex.find(x=>String(x.year)===v);toast('Đang tải ranh giới tham khảo năm '+v+'…');
+  try{const g=await (await fetch(REF_BASE+'geojson/'+it.filename)).json();
+    refFeatures=g.features.filter(f=>f.geometry).map(f=>({name:f.properties.NAME||'',sub:f.properties.SUBJECTO||'',prec:f.properties.BORDERPRECISION,g:eng.fixWinding(f.geometry)}));
+    toast('Lớp tham khảo '+v+': '+refFeatures.length+' vùng. Rê chuột để xem tên. Nguồn historical-basemaps (GPL-3.0) — chỉ để đối chiếu.');}
+  catch(e){toast('Không tải được lớp tham khảo: '+e.message);}
+  drawEdit();
+}
+function drawReference(L){
+  if(!refFeatures)return;
+  L.append('path').attr('d',refFeatures.map(f=>eng.geoPath(f.g)||'').join('')).attr('fill','none').attr('stroke','#5ee0ff').attr('stroke-width',2).attr('stroke-dasharray','6 5').attr('opacity',.85).style('pointer-events','none');
+}
+function refAt(ll){if(!refFeatures||!ll)return null;const f=refFeatures.find(f=>d3.geoContains(f.g,ll));return f?(f.name+(f.sub&&f.sub!==f.name?' ('+f.sub+')':'')+(f.prec?' · độ chính xác '+f.prec+'/3':'')):null;}
+
+/* ---------------- nhập sông thật từ OpenStreetMap ---------------- */
+function simplifyLine(pts,tol){ // Douglas–Peucker (độ)
+  if(pts.length<3)return pts;const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
+  while(st.length){const [a,b]=st.pop();let md=0,mi=-1;const [x1,y1]=pts[a],[x2,y2]=pts[b],dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy||1e-12;
+    for(let i=a+1;i<b;i++){const t=Math.max(0,Math.min(1,((pts[i][0]-x1)*dx+(pts[i][1]-y1)*dy)/L));const ex=x1+t*dx-pts[i][0],ey=y1+t*dy-pts[i][1];const d=ex*ex+ey*ey;if(d>md){md=d;mi=i;}}
+    if(mi>0&&md>tol*tol){keep[mi]=1;st.push([a,mi],[mi,b]);}}
+  return pts.filter((p,i)=>keep[i]);
+}
+async function importOsmRivers(){
+  const b=eng.viewBBox(resolved()),w=b[2]-b[0],h=b[3]-b[1];
+  if(w*h>12){toast('Khung nhìn quá rộng — hãy phóng gần vùng trận đánh (dưới khoảng 3°×3°) rồi thử lại.');return;}
+  const small=w*h<0.3, types=small?'river|canal|stream':'river|canal';
+  if(!confirm(`Tải sông${small?', suối':''} và kênh từ OpenStreetMap trong khung nhìn hiện tại?\n\nDữ liệu © OpenStreetMap contributors (ODbL): khi đăng video cần ghi nguồn này.`))return;
+  toast('Đang tải từ OpenStreetMap…');
+  const q=`[out:json][timeout:60];way["waterway"~"^(${types})$"](${b[1]},${b[0]},${b[3]},${b[2]});out geom;`;
+  let data;try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json();}catch(e){toast('Không tải được dữ liệu OSM: '+e.message);return;}
+  const groups=new Map(), tol=Math.max(w,h)/2500;
+  for(const el of data.elements||[]){if(!el.geometry)continue;const tg=el.tags||{};const name=tg['name:vi']||tg['name:en']||tg.name||'';const kind=tg.waterway;
+    const key=kind+'|'+name;if(!groups.has(key))groups.set(key,{name,kind,paths:[]});
+    groups.get(key).paths.push(simplifyLine(el.geometry.map(g=>[r3(g.lon),r3(g.lat)]),tol));}
+  let list=[...groups.values()].map(g=>({...g,len:g.paths.reduce((s,p)=>s+p.length,0)})).sort((a,b)=>b.len-a.len).slice(0,60);
+  if(!list.length){toast('Không có sông/kênh nào trong khung nhìn.');return;}
+  snapshot();const sc=scene();sc.terrain=sc.terrain||[];
+  list.forEach(g=>sc.terrain.push({type:'river',paths:g.paths,label:g.kind==='river'&&g.name?g.name:'',width:g.kind==='river'?9:g.kind==='canal'?6:4,source:'© OpenStreetMap contributors (ODbL)'}));
+  changed();toast('Đã thêm '+list.length+' sông/kênh từ OSM vào cảnh. Có thể xoá nhãn hoặc xoá đoạn không cần.');
 }
 
 /* ---------------- danh sách cảnh ---------------- */
@@ -301,6 +370,7 @@ function paneScene(){
   field('Tiêu đề góc trái',sc.heading??'',v=>{setOrDel(sc,'heading',v);changed({keepInspector:true});});
   pane=keep;
   field('Lời dẫn (voice-over)',sc.narration||'',v=>{sc.narration=v;saveDraft();},'textarea');
+  field('Hiện thước tỉ lệ (km) — nên bật cho cảnh cận trận đánh',!!r.scaleBar,v=>{sc.scaleBar=v;changed({keepInspector:true});},'checkbox');
   out('<h3>Lãnh thổ tô màu trong cảnh</h3>');
   const terrIds=Object.keys(story.territories);
   if(!terrIds.length)out('<div class="muted">Chưa có lãnh thổ — tạo ở tab "Lãnh thổ".</div>');
@@ -354,7 +424,7 @@ function paneObject(s){
     out('<div class="muted">Kéo chấm trắng để chỉnh điểm, chấm cam để thêm điểm, Shift+nhấp để xoá điểm. Kéo thân mũi tên để dời cả mũi tên.</div>');
     btns([['Đảo chiều',()=>{snapshot();o.path.reverse();re();}]]);
   }else if(s.kind==='terrain'){
-    out(`<div class="muted">Loại: <b>${esc(o.type)}</b></div>`);
+    out(`<div class="muted">Loại: <b>${esc(o.type)}</b>${o.source?' · nguồn: '+esc(o.source):''}</div>`);
     field('Nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
     if(o.type==='river')field('Độ rộng',o.width||11,v=>{setOrDel(o,'width',v);re();},'number');
     if(o.type==='redoubts')field('Phe',o.faction,v=>{o.faction=v;re();},'select',facOpts);

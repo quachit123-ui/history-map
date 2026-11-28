@@ -1,20 +1,30 @@
 /* =====================================================================
    Map engine — vẽ một "story" thành khung hình bản đồ 1920x1080.
    Dùng chung cho player.html (xuất ảnh/video) và Studio (index.html, chỉnh sửa).
-   Cần: d3, topojson-client, lib/world-50m.js (WORLD_TOPO), lib/lakes.js (WORLD_LAKES).
+   Cần: d3, topojson-client, lib/world-50m.js (WORLD_TOPO). Dữ liệu chi tiết tải khi cần từ lib/:
+   world-10m.json (biên giới Natural Earth 1:10m), water-50m.json / water-10m.json (sông, hồ Natural Earth).
    Toạ độ luôn là [lon, lat].
    ===================================================================== */
 (function(){
 const W=1920,H=1080;
-const topo=window.WORLD_TOPO;
-const countries=topojson.feature(topo,topo.objects.countries).features;
-const byName=new Map(countries.map(f=>[f.properties.name,f]));
-const land=topojson.merge(topo,topo.objects.countries.geometries);
+const LIB=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]*$/,'')+'lib/';
 function fixWinding(g){if(g.type==='Polygon')return d3.geoArea(g)>2*Math.PI?{type:'Polygon',coordinates:g.coordinates.map(r=>r.slice().reverse())}:g;
   return {type:'MultiPolygon',coordinates:g.coordinates.map(c=>fixWinding({type:'Polygon',coordinates:c}).coordinates)};}
 function close(r){const a=r.slice();const f=a[0],l=a[a.length-1];if(f[0]!==l[0]||f[1]!==l[1])a.push(f);return a;}
 function smallPoly(r){return fixWinding({type:'Polygon',coordinates:[close(r)]});}
-const worldLakes=((window.WORLD_LAKES&&WORLD_LAKES.geometries)||[]).map(fixWinding);
+/* ---------- dữ liệu nền: 1:50m cho cảnh xa, 1:10m cho cảnh gần (tải khi cần) ---------- */
+function mkCountries(topo){const fs=topojson.feature(topo,topo.objects.countries).features;
+  return {features:fs,byName:new Map(fs.map(f=>[f.properties.name,f])),land:topojson.merge(topo,topo.objects.countries.geometries)};}
+function mkWater(topo){return {
+  lakes:topojson.feature(topo,topo.objects.lakes).features.filter(f=>f.geometry).map(f=>({r:+f.properties.r||0,g:fixWinding(f.geometry)})),
+  rivers:topojson.feature(topo,topo.objects.rivers).features.filter(f=>f.geometry).map(f=>({r:+f.properties.r||0,n:f.properties.n,g:f.geometry}))};}
+const DATA={50:mkCountries(window.WORLD_TOPO),10:null};
+const loading={};
+const loadJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json();});
+function ensureWater50(){return loading.w50||(loading.w50=loadJSON(LIB+'water-50m.json').then(t=>{DATA[50].water=mkWater(t);}).catch(e=>console.warn('Không tải được water-50m:',e.message)));}
+function ensure10(){return loading.d10||(loading.d10=Promise.all([loadJSON(LIB+'world-10m.json'),loadJSON(LIB+'water-10m.json')])
+  .then(([c,w])=>{DATA[10]={...mkCountries(c),water:mkWater(w)};}).catch(e=>console.warn('Không tải được dữ liệu 1:10m:',e.message)));}
+const LOD10_SCALE=2600; // bán kính địa cầu (px) từ đó chuyển sang dữ liệu 1:10m
 const LISTS=['places','arrows','battles','armies','terrain'];
 const CLUSTER=[[0,0],[1,0],[.5,.87],[-.5,.87],[-1,0],[-.5,-.87],[.5,-.87],[1.5,.87],[-1.5,.87],[2,0]];
 const initials=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -30,9 +40,9 @@ function create(container,opts){
   const shapeOf=r=>typeof r==='string'?((S.shapes||{})[r]||null):r;
 
   container.classList.add('ms-stage'); if(STATIC)container.classList.add('ms-static'); if(EDIT)container.classList.add('ms-edit');
-  container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div>';
+  container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div><div class="ms-scale"><div class="bar"></div><span></span></div>';
   const svg=d3.select(container).select('svg');
-  const elHeading=container.querySelector('.ms-heading'), elCard=container.querySelector('.ms-card'), elYear=container.querySelector('.ms-year');
+  const elHeading=container.querySelector('.ms-heading'), elCard=container.querySelector('.ms-card'), elYear=container.querySelector('.ms-year'), elScale=container.querySelector('.ms-scale');
   const proj=d3.geoOrthographic().clipAngle(90).precision(.4);
   const path=d3.geoPath(proj);
   let uid=0; const nid=p=>'ms'+p+(++uid);
@@ -60,7 +70,9 @@ function create(container,opts){
   svg.append('rect').attr('width',W).attr('height',H).attr('fill','var(--sea)');
   const gLand=svg.append('path').attr('fill','var(--land)').attr('stroke','var(--coast)').attr('stroke-width',1.2);
   const gTerr=svg.append('g').attr('filter',ref('halo')).append('g').attr('clip-path',ref('landClip'));
-  const gLakes=svg.append('path').attr('fill','var(--sea)').attr('stroke','#efe3c855').attr('stroke-width',1.5);
+  const gRivers=svg.append('g').attr('fill','none').attr('stroke','var(--sea)').attr('stroke-linecap','round').attr('stroke-linejoin','round').attr('pointer-events','none');
+  const gRiverMajor=gRivers.append('path'), gRiverMinor=gRivers.append('path');
+  const gLakes=svg.append('path').attr('fill','var(--sea)').attr('stroke','#efe3c855').attr('stroke-width',1.5).attr('pointer-events','none');
   // Relief texture (decorative): rendered once as an image, masked to land
   const reliefSVG=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><filter id="r" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.0045" numOctaves="6" seed="11" result="n"/><feDiffuseLighting in="n" surfaceScale="5.5" lighting-color="#fff" diffuseConstant="1.1"><feDistantLight azimuth="300" elevation="42"/></feDiffuseLighting></filter><rect width="100%" height="100%" filter="url(#r)"/></svg>`;
   svg.append('image').attr('href',URL.createObjectURL(new Blob([reliefSVG],{type:'image/svg+xml'})))
@@ -71,14 +83,16 @@ function create(container,opts){
   const gEdit=svg.append('g').attr('class','ms-edit-layer');
 
   /* ---------- geometry ---------- */
-  let geomCache={};
+  let geomCache={}, lod=50, terrLod=50;
+  const D=()=>DATA[lod]||DATA[50];
   function territoryParts(tid){
-    if(geomCache[tid])return geomCache[tid];
+    const key=lod+':'+tid; if(geomCache[key])return geomCache[key];
+    const byName=D().byName;
     const t=T()[tid]; if(!t){console.warn('Unknown territory',tid);return {fill:[],rem:[]};}
     const fill=[];
     (t.countries||[]).forEach(n=>{const f=byName.get(n); if(!f)console.warn('Không tìm thấy nước:',n); else fill.push(f.geometry);});
     (t.add||[]).map(shapeOf).filter(r=>r&&r.length>2).forEach(r=>fill.push(smallPoly(r)));
-    return geomCache[tid]={fill,rem:(t.remove||[]).map(shapeOf).filter(r=>r&&r.length>2).map(smallPoly)};
+    return geomCache[key]={fill,rem:(t.remove||[]).map(shapeOf).filter(r=>r&&r.length>2).map(smallPoly)};
   }
 
   /* ---------- camera ---------- */
@@ -210,8 +224,13 @@ function create(container,opts){
         const a=g.append('path').attr('fill','none').attr('stroke','#efe3c8').attr('stroke-opacity',.55).attr('stroke-linecap','round');
         const b=g.append('path').attr('fill','none').attr('stroke','#0d1016').attr('stroke-linecap','round');
         const w=+t.width||11, lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').attr('fill','#bcd3e6').text(t.label):null;
-        terrainList.push(()=>{const pts=(src.path||[]).map(proj);if(pts.length<2||pts.some(p=>!p))return;const d=curve(pts);a.attr('d',d).attr('stroke-width',w+5);b.attr('d',d).attr('stroke-width',w);
-          if(lbl){const n=b.node(),m=n.getPointAtLength(n.getTotalLength()*(t.labelPos??.5));lbl.attr('x',m.x+14).attr('y',m.y).style('text-anchor','start');}});
+        // `path` = một đường (tự làm mượt); `paths` = nhiều đoạn chi tiết (vd nhập từ OpenStreetMap), vẽ thẳng
+        terrainList.push(()=>{let d='';
+          if(src.paths)d=src.paths.map(pp=>path({type:'LineString',coordinates:pp})||'').join('');
+          else{const pts=(src.path||[]).map(proj);if(pts.length<2||pts.some(p=>!p))return;d=curve(pts);}
+          a.attr('d',d).attr('stroke-width',w+5);b.attr('d',d).attr('stroke-width',w);
+          if(lbl&&d){const longest=src.paths?src.paths.reduce((m,pp)=>pp.length>m.length?pp:m,[]):src.path;const mid=longest[Math.floor(longest.length*(t.labelPos??.5))]||longest[0];const m=mid&&proj(mid);
+            if(m)lbl.attr('x',m[0]+14).attr('y',m[1]).style('text-anchor','start');}});
       }else if(t.type==='redoubts'){
         terrainList.push(()=>{g.selectAll('*').remove();(src.points||src.path||[]).forEach(p=>{const q=proj(p);if(!q)return;g.append('rect').attr('x',q[0]-13).attr('y',q[1]-13).attr('width',26).attr('height',26).attr('transform',`rotate(45 ${q[0]} ${q[1]})`)
           .attr('fill',colorOf(t.faction)).attr('stroke','#efe3c8').attr('stroke-width',3).attr('filter',ref('shadow'));});});
@@ -304,6 +323,7 @@ function create(container,opts){
   // territory = fill shapes (modern countries + `add` polygons) minus `remove` polygons (mask), clipped to land;
   // the edge filter draws the cream outline around what remains.
   function drawTerritories(ids,animate){
+    terrLod=lod;
     const data=(ids||[]).filter(tid=>T()[tid]).map(tid=>({id:tid,...territoryParts(tid)}));
     const sel=gTerr.selectAll('g.terr').data(data,d=>d.id);
     sel.exit().transition().duration(animate?700:0).attr('opacity',0).remove();
@@ -322,11 +342,54 @@ function create(container,opts){
     const all=sel.merge(ent); all.each(function(d){const c=colorOf(T()[d.id].faction);d3.select(this).selectAll('path.tf').attr('fill',c).attr('stroke',c).attr('stroke-width',1.5).attr('stroke-linejoin','round');});
     all.order();
   }
+  // chọn mức chi tiết theo độ phóng; tải 1:10m khi cần rồi vẽ lại
+  function pickLod(){
+    const want=cam&&cam.scale>LOD10_SCALE?10:50;
+    // chỉ vẽ lại một lần khi tải xong (nếu tải lỗi thì giữ dữ liệu cũ, không lặp lại)
+    if(want===10&&!DATA[10]&&!loading.d10)ensure10().then(()=>{if(DATA[10]&&cam&&cam.scale>LOD10_SCALE)redraw();});
+    if(!DATA[50].water&&!loading.w50)ensureWater50().then(()=>{if(DATA[50].water)redraw();});
+    lod=want===10&&DATA[10]?10:50;
+    if(lod!==terrLod){terrLod=lod;gTerr.selectAll('*').remove();drawTerritories(current.territories,false);}
+  }
+  // km trên mỗi pixel ở giữa khung hình (khoảng cách thật trên mặt cầu, bán kính 6371 km)
+  function kmPerPx(){
+    const [[x0,y0],[x1,y1]]=extentFor(current),cx=(x0+x1)/2,cy=(y0+y1)/2;
+    const a=proj.invert([cx-50,cy]),b=proj.invert([cx+50,cy]); return a&&b?d3.geoDistance(a,b)*6371/100:null;
+  }
+  // Natural Earth 1:10m chỉ chính xác cỡ 1–2 km: khi phóng gần hơn mức đó thì ẩn sông dữ liệu (dùng sông vẽ tay/OSM)
+  const PRECISE_KM_PER_PX=0.06;
+  function drawWater(){
+    const w=D().water||DATA[50].water, sc=cam.scale, k=kmPerPx();
+    const showRivers=current.dataRivers??(k==null||k>=PRECISE_KM_PER_PX);
+    const maxR=sc<1200?3:sc<2500?5:sc<6000?7:sc<15000?9:13, maxLake=sc<1200?3:sc<2500?6:13;
+    const wMaj=Math.max(1.6,Math.min(4.5,1+Math.log2(sc/600))), wMin=wMaj*.6;
+    if(w&&showRivers){
+      const riv=w.rivers.filter(x=>x.r<=maxR);
+      gRiverMajor.attr('stroke-width',wMaj).attr('d',riv.filter(x=>x.r<=4).map(x=>path(x.g)||'').join(''));
+      gRiverMinor.attr('stroke-width',wMin).attr('d',riv.filter(x=>x.r>4).map(x=>path(x.g)||'').join(''));
+    } else {gRiverMajor.attr('d',null);gRiverMinor.attr('d',null);}
+    // hồ hiện đại bị ẩn (vd hồ chứa xây sau thời điểm câu chuyện): S.hiddenLakes = [[lon,lat],...]
+    const hid=S.hiddenLakes||[];
+    const lakes=[...(w?w.lakes.filter(x=>x.r<=maxLake&&!(hid.length&&hid.some(p=>lakeHas(x,p)))).map(x=>x.g):[]),...(S.lakes||[]).map(smallPoly)];
+    gLakes.attr('d',lakes.map(g=>path(g)||'').join(''));
+  }
+  function lakeHas(x,p){if(!x.b)x.b=d3.geoBounds(x.g);const b=x.b;return p[0]>=b[0][0]&&p[0]<=b[1][0]&&p[1]>=b[0][1]&&p[1]<=b[1][1]&&d3.geoContains(x.g,p);}
+  function lakeAt(ll){const w=D().water||DATA[50].water;if(!w||!ll)return null;return w.lakes.find(x=>lakeHas(x,ll))||null;}
+  // thước tỉ lệ: khoảng cách thật trên mặt cầu (bán kính 6371 km) giữa hai điểm ở giữa khung hình
+  function drawScale(){
+    const on=current.scaleBar??S.scaleBar; elScale.style.display=on?'':'none'; if(!on)return;
+    const kpp=kmPerPx(); if(!kpp){elScale.style.display='none';return;}
+    const nice=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000];
+    const km=nice.find(k=>k/kpp>=140)||nice[nice.length-1];
+    elScale.querySelector('.bar').style.width=Math.round(km/kpp)+'px';
+    elScale.querySelector('span').textContent=km+' km';
+  }
   function redraw(){
-    const l=path(land);
+    pickLod();
+    const l=path(D().land);
     gLand.attr('d',l); svg.select('.landClipPath').attr('d',l); svg.select('.landMaskPath').attr('d',l);
     gTerr.selectAll('path.geo').attr('d',d=>path(d));
-    gLakes.attr('d',[...worldLakes,...(S.lakes||[]).map(smallPoly)].map(g=>path(g)||'').join(''));
+    drawWater(); drawScale();
     positionAll();
     if(api.onRedraw)api.onRedraw();
   }
@@ -372,6 +435,7 @@ function create(container,opts){
   }
   async function whenReady(){
     await document.fonts.ready;
+    await ensureWater50(); if(cam&&cam.scale>LOD10_SCALE)await ensure10(); redraw();
     const imgs=[...container.querySelectorAll('img')].map(im=>im.complete?null:new Promise(r=>{im.onload=im.onerror=r;}));
     const svgImgs=[...container.querySelectorAll('image')].map(im=>new Promise(r=>{const x=new Image();x.onload=x.onerror=r;x.src=im.getAttribute('href');}));
     await Promise.all([...imgs,...svgImgs].filter(Boolean));
@@ -386,9 +450,9 @@ function create(container,opts){
     camera:()=>cam, setCamera(c){setCam(c);redraw();}, cameraFor, viewBBox,
     project:ll=>proj(ll), invert:xy=>proj.invert(xy), visible, geoPath:path,
     refs:()=>refs, territoryParts, invalidate(){geomCache={};},
-    countryAt:ll=>{const f=countries.find(f=>d3.geoContains(f,ll));return f?f.properties.name:null;},
-    countryNames:()=>[...byName.keys()].sort(), countryFeature:n=>byName.get(n),
-    smallPoly, colorOf, url
+    countryAt:ll=>{const f=D().features.find(f=>d3.geoContains(f,ll));return f?f.properties.name:null;},
+    countryNames:()=>[...DATA[50].byName.keys()].sort(), lod:()=>lod, kmPerPx, PRECISE_KM_PER_PX, lakeAt, lakeHas,
+    smallPoly, fixWinding, colorOf, url
   };
   return api;
 }

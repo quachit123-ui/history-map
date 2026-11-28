@@ -22,7 +22,9 @@ Mỗi câu chuyện là một thư mục `stories/<tên>/` chứa `story.json` v
 ```
 - `holdSeconds`: số giây mỗi cảnh khi tự phát.
 - `shapes`: các vùng **có tên, dùng chung**. Trong `add`/`remove` của lãnh thổ, ghi tên vùng (`"INGRIA"`) thay vì chép lại toạ độ. Sửa vùng một lần thì mọi lãnh thổ dùng nó đều cập nhật.
-- `lakes`: hồ tự vẽ thêm; các hồ lớn hơn 1.200 km² đã có sẵn.
+- `lakes`: hồ tự vẽ thêm (hồ thật từ Natural Earth đã có sẵn).
+- `hiddenLakes`: `[[lon,lat],…]`, ẩn các hồ của dữ liệu nền chứa những điểm này. Dùng cho **hồ chứa nhân tạo hiện đại** không tồn tại ở thời điểm câu chuyện (Studio: công cụ 🚫 Ẩn hồ hiện đại).
+- `scaleBar`: `true` để hiện thước tỉ lệ (km) cho mọi cảnh; mỗi cảnh cũng có thể bật hoặc tắt riêng.
 - Sửa trực quan bằng Studio (`index.html`). Nếu sửa tay, chạy bộ định dạng trong `CLAUDE.md` để file dễ đọc.
 
 INGRIA = [[lon,lat],…]`) để dùng lại cho nhiều lãnh thổ.
@@ -75,6 +77,8 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
   narration:"Lời dẫn cho cảnh này…" }
 ```
 - `year`: nhãn vàng ở giữa dưới. Để trống thì ẩn.
+- `scaleBar`: `true`/`false`, thước tỉ lệ km ở góc dưới trái. Nên bật cho cảnh cận trận đánh.
+- `dataRivers`: `true`/`false`, ép hiện hoặc ẩn sông của dữ liệu nền. Mặc định sông dữ liệu tự ẩn khi phóng gần hơn độ chính xác của nó (khoảng 1–2 km).
 - `heading`: tiêu đề chương ở góc trên trái. Để trống thì ẩn. Chỉ nên dùng khi mở đầu một trận hoặc một chương.
 - Camera dùng phép chiếu trực giao (nhìn như từ vệ tinh), tự căn vùng `bbox` vào khung hình. Phía dưới chừa chỗ cho nhãn năm; khi có thẻ chân dung thì bản đồ tự dồn sang trái.
 
@@ -96,7 +100,8 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
 **battles**: `{at:[lon,lat], size:1, label:"…"}`: biểu tượng nổ vàng.
 
 **terrain** (vẽ dưới các lớp khác; dùng cho cảnh cận):
-- `{type:"river", path:[…], label:"Sông Vorskla", labelPos:.3, width:11}`
+- `{type:"river", path:[…], label:"Sông Vorskla", labelPos:.3, width:11}`: một đường, tự làm mượt.
+- `{type:"river", paths:[[…],[…]], label:"…", source:"© OpenStreetMap contributors (ODbL)"}`: nhiều đoạn chi tiết, thường do nút 🌊 OSM trong Studio tạo ra.
 - `{type:"forest", area:[…]}`, `{type:"marsh", area:[…]}`
 - `{type:"zone", area:[…], color:"#fff", opacity:.25, label:"…"}`: vùng tuỳ ý viền nét đứt (vùng chiếm đóng, chiến tuyến, khu phi quân sự…)
 - `{type:"redoubts", faction:"russia", points:[…]}`: chuỗi đồn luỹ hình thoi
@@ -122,3 +127,15 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
 - Nhãn địa danh nên đặt ở phía ít vật thể. Hộp quân số đặt phía đối diện mũi tên.
 - Mũi tên nên dừng trước token hoặc biểu tượng đích khoảng 1 bán kính.
 - Mỗi cảnh không quá khoảng 8 nhãn.
+
+## 9. Độ chính xác của bản đồ nền
+| Dữ liệu | Nguồn | Độ chính xác | Dùng khi |
+|---|---|---|---|
+| Biên giới, bờ biển 1:50m | Natural Earth | vài km | cảnh xa (châu lục, khu vực) |
+| Biên giới, bờ biển 1:10m | Natural Earth | ~1–2 km | tự bật khi phóng gần (bán kính địa cầu > 2600 px) |
+| Sông, hồ 1:10m (+ bổ sung châu Âu, Bắc Mỹ) | Natural Earth | ~1–2 km; chỉ sông lớn và vừa | sông nhỏ tự hiện dần khi phóng gần |
+| Sông, suối, kênh chi tiết | OpenStreetMap (nút 🌊 trong Studio) | vài chục mét | cảnh cận trận đánh |
+
+- Natural Earth là dữ liệu **hiện đại**. Với câu chuyện cổ, cần kiểm tra những gì đã thay đổi: hồ chứa xây sau này (ẩn bằng `hiddenLakes`), sông đổi dòng, bờ biển và cửa sông bồi lấp. Ví dụ: cửa sông Bạch Đằng năm 1288 khác xa hiện nay. Những chỗ này phải vẽ lại bằng `terrain` dựa trên nghiên cứu, và ghi rõ là ước lượng.
+- Phép chiếu trực giao (nhìn từ không gian) giữ đúng tỉ lệ ở giữa khung hình; với cảnh nhỏ hơn khoảng 2.000 km, sai lệch ở mép khung không đáng kể. Thước tỉ lệ đo khoảng cách thật trên mặt cầu ở giữa khung hình.
+- Studio hiển thị "1 px ≈ … m" ở thanh trạng thái, và cảnh báo khi đã phóng gần hơn độ chính xác của dữ liệu nền.

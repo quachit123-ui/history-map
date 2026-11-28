@@ -27,7 +27,16 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
    - Gửi lại ảnh PNG cho người dùng xem.
    - Thư mục `frames/` và `video/` bị gitignore; gửi file qua công cụ gửi file thay vì commit.
 
+## Độ chính xác (bắt buộc kiểm tra)
+- Toạ độ địa danh, pháo đài, cầu, bến đò: lấy từ nguồn có toạ độ (Wikipedia/Wikidata) và kiểm tra lại trên ảnh xuất ra.
+- Bản đồ nền là Natural Earth **hiện đại**, độ chính xác khoảng 1–2 km (bảng ở `docs/story-format.md`, mục 9). Ở cảnh cận trận đánh:
+  - bật `scaleBar`;
+  - sông nhỏ và địa hình thì vẽ bằng `terrain` theo sơ đồ trận đánh, hoặc nhờ người dùng bấm 🌊 OSM trong Studio. Máy chủ OSM có thể bị chặn từ môi trường cloud.
+- Kiểm tra **những gì không đúng thời điểm**: hồ chứa xây sau này (thêm điểm vào `hiddenLakes`), sông đổi dòng, bờ biển và cửa sông bồi lấp, kênh đào hiện đại.
+- Chỉ dùng ranh giới tham khảo historical-basemaps (GPL-3.0) để đối chiếu. Không chép toạ độ của nó vào story.
+
 ## Kiến trúc (đọc trước khi sửa code)
+- Dữ liệu nền: `engine/lib/world-50m.js` (nạp sẵn), `world-10m.json`, `water-50m.json`, `water-10m.json` (tải khi cần; tạo từ Natural Earth bằng mapshaper, đã bỏ hồ chứa nhân tạo).
 - `engine/map-engine.js` là bộ vẽ **duy nhất**, dùng chung cho Studio, Player và render. Sửa phong cách ở đây thì mọi nơi đều đổi theo.
   - `MapEngine.create(el,{story,base,editable,static})`.
   - Các hàm: `show(i,anim)`, `refresh()`, `refs()` (đối tượng có thể chỉnh, dùng trong Studio), `viewBBox()`, `project/invert`.
@@ -39,4 +48,4 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 ## Lưu ý
 - Lãnh thổ = `countries` (tên Natural Earth bằng tiếng Anh) + `add` − `remove`. Đa giác có thể là mảng toạ độ, hoặc tên một vùng trong `shapes` để dùng chung giữa nhiều lãnh thổ.
 - Trình bày trung lập; không bịa chi tiết để hình đẹp hơn.
-- Ghi nguồn dữ liệu khi đăng video: Natural Earth; hồ © OpenStreetMap contributors (ODbL); credit chân dung.
+- Ghi nguồn dữ liệu khi đăng video: Natural Earth; credit chân dung; "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.
