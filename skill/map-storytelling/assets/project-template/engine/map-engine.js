@@ -9,6 +9,11 @@
 const W=1920,H=1080;
 const ENGINE_DIR=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]*$/,'');
 const LIB=ENGINE_DIR+'lib/', FLAGS=ENGINE_DIR+'flags/';
+// Cờ quốc gia: một file gộp flags.json {mã: "<svg…>"} (ít file, tải một lần), dùng dưới dạng data URI
+let FLAG_URI=null, flagsLoading=null;
+function ensureFlags(){return flagsLoading||(flagsLoading=fetch(FLAGS+'flags.json').then(r=>r.json())
+  .then(d=>{FLAG_URI={};for(const k in d)FLAG_URI[k]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(d[k]);})
+  .catch(e=>{FLAG_URI={};console.warn('Không tải được cờ quốc gia:',e.message);}));}
 // Chữ đa ngôn ngữ: một trường chữ có thể là chuỗi, hoặc {vi:"…", en:"…"}
 function txIn(v,lang){if(v==null)return '';if(typeof v!=='object')return String(v);return v[lang]??v.vi??v.en??Object.values(v)[0]??'';}
 function fixWinding(g){if(g.type==='Polygon')return d3.geoArea(g)>2*Math.PI?{type:'Polygon',coordinates:g.coordinates.map(r=>r.slice().reverse())}:g;
@@ -38,6 +43,8 @@ function create(container,opts){
   opts=opts||{};
   let S=opts.story||{scenes:[]};
   let LANG=opts.lang||'vi';
+  let flagsMissing=false; // vẽ trước khi bộ cờ tải xong -> vẽ lại khi xong
+  ensureFlags().then(()=>{if(flagsMissing&&cam){flagsMissing=false;refresh();}});
   const tx=v=>txIn(v,LANG);
   const STATIC=!!opts.static, EDIT=!!opts.editable;
   let base=opts.base||'';
@@ -149,7 +156,9 @@ function create(container,opts){
     const R=(x,y,w,hh,c)=>g.append('rect').attr('x',x).attr('y',y).attr('width',w).attr('height',hh).attr('fill',c);
     const cols=v=>Array.isArray(v)?v:String(v||'#fff,#888').split(',').map(x=>x.trim());
     switch(flag.type){
-      case 'country': R(-h,-h,s,s,'#ddd'); g.append('image').attr('href',FLAGS+String(flag.code||'').toLowerCase()+'.svg').attr('x',-h).attr('y',-h).attr('width',s).attr('height',s).attr('preserveAspectRatio','xMidYMid slice'); break;
+      case 'country': R(-h,-h,s,s,'#ddd');
+        if(!FLAG_URI){flagsMissing=true;ensureFlags();break;}
+        g.append('image').attr('href',FLAG_URI[String(flag.code||'').toLowerCase()]||'').attr('x',-h).attr('y',-h).attr('width',s).attr('height',s).attr('preserveAspectRatio','xMidYMid slice'); break;
       case 'image': {const z=flag.zoom||1;R(-h,-h,s,s,flag.bg||'#ddd'); g.append('image').attr('href',url(flag.src)).attr('x',-h*z).attr('y',-h*z).attr('width',s*z).attr('height',s*z).attr('preserveAspectRatio','xMidYMid slice'); break;}
       case 'stripes-h': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h,-h+i*s/c.length,s,s/c.length+.5,col));break;}
       case 'stripes-v': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h+i*s/c.length,-h,s/c.length+.5,s,col));break;}
@@ -536,11 +545,11 @@ function create(container,opts){
   function preloadImages(){
     if(preloaded)return preloaded;
     const urls=new Set();
-    const addFlag=f=>{if(!f)return;if(f.type==='country')urls.add(FLAGS+String(f.code||'').toLowerCase()+'.svg');if(f.type==='image'&&f.src)urls.add(url(f.src));};
+    const addFlag=f=>{if(!f)return;if(f.type==='image'&&f.src)urls.add(url(f.src));};
     Object.values(F()).forEach(f=>addFlag(f.flag));
     S.scenes.forEach(sc=>(sc.armies||[]).forEach(a=>addFlag(a.flag)));
     Object.values(PEOPLE()).forEach(p=>{if(p.image)urls.add(url(p.image));});
-    return preloaded=Promise.all([...urls].map(u=>new Promise(r=>{const im=new Image();im.onload=im.onerror=()=>r();im.src=u;})));
+    return preloaded=Promise.all([ensureFlags(),...[...urls].map(u=>new Promise(r=>{const im=new Image();im.onload=im.onerror=()=>r();im.src=u;}))]);
   }
   // Rebuild the current scene after edits, keeping the camera where it is.
   function refresh(opt){
@@ -550,7 +559,7 @@ function create(container,opts){
   }
   async function whenReady(){
     await document.fonts.ready;
-    await ensureWater50(); if(cam&&cam.scale>LOD10_SCALE)await ensure10(); redraw();
+    await ensureFlags(); await ensureWater50(); if(cam&&cam.scale>LOD10_SCALE)await ensure10(); redraw();
     const imgs=[...container.querySelectorAll('img')].map(im=>im.complete?null:new Promise(r=>{im.onload=im.onerror=r;}));
     const svgImgs=[...container.querySelectorAll('image')].map(im=>new Promise(r=>{const x=new Image();x.onload=x.onerror=r;x.src=im.getAttribute('href');}));
     await Promise.all([...imgs,...svgImgs].filter(Boolean));
