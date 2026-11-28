@@ -21,7 +21,11 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 5. **Xuất và tự kiểm tra**: `node tools/render.js stories/<slug>`, rồi mở từng PNG ra xem.
    - Sửa nhãn hoặc token chồng nhau, mũi tên sai hướng, lãnh thổ sai.
    - Lệnh phải in "Không có lỗi."
-   - Video: thêm `--video --hold 6`.
+   - Video: `node tools/render.js stories/<slug> --video [--hold 7] [--jobs 4] [--scenes 3-6]`.
+     - Video được xuất **từng khung hình theo đồng hồ ảo**, 60 khung/giây, không rớt khung, các cảnh chạy song song.
+     - Kèm theo là `video/timeline.md`: mốc thời gian từng cảnh, để khớp giọng đọc.
+     - Mỗi khung mất khoảng 0,2–0,5 giây, nên chạy ngầm (`run_in_background`).
+     - Không quay màn hình theo thời gian thật: video sẽ bị giật.
 6. **Định dạng JSON** trước khi commit, để file dễ đọc và dễ so sánh:
    `node -e "const {formatStory}=require('./engine/story-format.js');const f=process.argv[1];require('fs').writeFileSync(f,formatStory(JSON.parse(require('fs').readFileSync(f))))" stories/<slug>/story.json`
 7. **Đẩy lên một nhánh riêng**, không đẩy thẳng vào `main`.

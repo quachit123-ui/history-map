@@ -39,6 +39,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
     });
     setTimeout(()=>{const h=document.getElementById('hint');if(h)h.style.opacity=0;},4000);
   }
+  window.__eng=eng;
   window.MS={show:(i,a)=>eng.show(i,a),whenReady:eng.whenReady,count:eng.count,play,prepare:eng.prepare,animEnd:eng.animEnd,
     scenes:()=>story.scenes.map(s=>({id:s.id,year:eng.resolveScene(s).year,narration:s.narration||''})),countryNames:eng.countryNames};
   eng.show(Math.max(0,(parseInt(location.hash.slice(1))||1)-1),false);

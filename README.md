@@ -86,8 +86,9 @@ npm i playwright && npx playwright install chromium
 node tools/render.js stories/great-northern-war
 ```
 ```bash
-node tools/render.js stories/great-northern-war --video --hold 6
+node tools/render.js stories/great-northern-war --video --hold 7 --jobs 4
 ```
+Video được dựng **từng khung hình một** theo đồng hồ ảo, 60 khung/giây: dù máy chậm, chuyển động vẫn mượt tuyệt đối và không rớt khung. `--jobs` là số trình duyệt chạy song song. `--scenes 3-6` để xuất thử vài cảnh. Kèm theo là `video/timeline.md`: mốc thời gian bắt đầu từng cảnh cùng lời dẫn, để khớp giọng đọc khi dựng.
 
 ## Nguồn dữ liệu và giấy phép
 - **Ranh giới lịch sử**: [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History Databank, giấy phép **CC BY 4.0**, lưu ở `data/cliopatria/` (xem README trong đó). Khi đăng video **phải ghi**: "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)".

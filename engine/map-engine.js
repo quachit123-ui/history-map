@@ -14,7 +14,8 @@ function close(r){const a=r.slice();const f=a[0],l=a[a.length-1];if(f[0]!==l[0]|
 function smallPoly(r){return fixWinding({type:'Polygon',coordinates:[close(r)]});}
 /* ---------- dữ liệu nền: 1:50m cho cảnh xa, 1:10m cho cảnh gần (tải khi cần) ---------- */
 function mkCountries(topo){const fs=topojson.feature(topo,topo.objects.countries).features;
-  return {features:fs,byName:new Map(fs.map(f=>[f.properties.name,f])),land:topojson.merge(topo,topo.objects.countries.geometries)};}
+  // fixWinding: một số vòng sau khi gộp bị đảo chiều -> d3 hiểu là "cả địa cầu trừ vùng này" và tô kín biển
+  return {features:fs,byName:new Map(fs.map(f=>[f.properties.name,f])),land:fixWinding(topojson.merge(topo,topo.objects.countries.geometries))};}
 function mkWater(topo){return {
   lakes:topojson.feature(topo,topo.objects.lakes).features.filter(f=>f.geometry).map(f=>({r:+f.properties.r||0,g:fixWinding(f.geometry)})),
   rivers:topojson.feature(topo,topo.objects.rivers).features.filter(f=>f.geometry).map(f=>({r:+f.properties.r||0,n:f.properties.n,g:f.geometry}))};}
