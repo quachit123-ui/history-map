@@ -40,13 +40,17 @@ function create(container,opts){
   const shapeOf=r=>typeof r==='string'?((S.shapes||{})[r]||null):r;
 
   container.classList.add('ms-stage'); if(STATIC)container.classList.add('ms-static'); if(EDIT)container.classList.add('ms-edit');
-  container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div><div class="ms-scale"><div class="bar"></div><span></span></div>';
-  const svg=d3.select(container).select('svg');
+  container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><svg class="ms-over" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div><div class="ms-scale"><div class="bar"></div><span></span></div>';
+  // 2 lớp SVG: bản đồ (nặng, chỉ vẽ lại khi camera đổi) và lớp phủ (mũi tên, quân, nhãn…) — tách để trình duyệt
+  // không phải vẽ lại bản đồ mỗi khi lớp phủ chuyển động
+  const svg=d3.select(container).select('svg.ms-map'), svgO=d3.select(container).select('svg.ms-over');
   const elHeading=container.querySelector('.ms-heading'), elCard=container.querySelector('.ms-card'), elYear=container.querySelector('.ms-year'), elScale=container.querySelector('.ms-scale');
   // Phép chiếu ĐỒNG DIỆN TÍCH (diện tích mọi vùng đúng tỉ lệ thật):
   //  - cảnh khu vực: Lambert Azimuthal Equal-Area đặt tâm ở giữa cảnh (hình dạng gần như đúng quanh tâm)
   //  - cảnh toàn cầu (bbox rộng ≥ 140° kinh độ): Equal Earth
-  const makeProj=type=>type==='world'?d3.geoEqualEarth().precision(.3):d3.geoAzimuthalEqualArea().clipAngle(90).precision(.3);
+  // clipExtent: chỉ sinh đường vẽ trong khung hình (+lề) — giảm mạnh khối lượng vẽ ở cảnh cận
+  const CLIP=[[-60,-60],[W+60,H+60]];
+  const makeProj=type=>(type==='world'?d3.geoEqualEarth():d3.geoAzimuthalEqualArea().clipAngle(90)).precision(.3).clipExtent(CLIP);
   let proj=makeProj('region'), projType='region';
   const path=d3.geoPath(proj);
   let uid=0; const nid=p=>'ms'+p+(++uid);
@@ -73,18 +77,19 @@ function create(container,opts){
 
   svg.append('rect').attr('width',W).attr('height',H).attr('fill','var(--sea)');
   const gLand=svg.append('path').attr('fill','var(--land)').attr('stroke','var(--coast)').attr('stroke-width',1.2);
-  const gTerr=svg.append('g').attr('filter',ref('halo')).append('g').attr('clip-path',ref('landClip'));
+  // (đã bỏ bóng mờ quanh lãnh thổ: tốn nhiều thời gian vẽ mà gần như không thấy khác biệt)
+  const gTerr=svg.append('g').append('g').attr('clip-path',ref('landClip'));
   const gRivers=svg.append('g').attr('fill','none').attr('stroke','var(--sea)').attr('stroke-linecap','round').attr('stroke-linejoin','round').attr('pointer-events','none');
   const gRiverMajor=gRivers.append('path'), gRiverMinor=gRivers.append('path');
   const gLakes=svg.append('path').attr('fill','var(--sea)').attr('stroke','#efe3c855').attr('stroke-width',1.5).attr('pointer-events','none');
   // Relief texture (decorative): rendered once as an image, masked to land
   const reliefSVG=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><filter id="r" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.0045" numOctaves="6" seed="11" result="n"/><feDiffuseLighting in="n" surfaceScale="5.5" lighting-color="#fff" diffuseConstant="1.1"><feDistantLight azimuth="300" elevation="42"/></feDiffuseLighting></filter><rect width="100%" height="100%" filter="url(#r)"/></svg>`;
-  svg.append('image').attr('href',URL.createObjectURL(new Blob([reliefSVG],{type:'image/svg+xml'})))
+  const relief=svg.append('image').attr('href',URL.createObjectURL(new Blob([reliefSVG],{type:'image/svg+xml'})))
     .attr('width',W).attr('height',H).attr('mask',ref('landMask')).style('mix-blend-mode','soft-light').attr('opacity',.85).attr('pointer-events','none');
   svg.append('rect').attr('width',W).attr('height',H).attr('fill',ref('vign')).attr('pointer-events','none');
-  const gTerrain=svg.append('g'), gArrows=svg.append('g'), gPlaces=svg.append('g'), gTerrLabels=svg.append('g'), gBattles=svg.append('g'), gArmies=svg.append('g'), gPeople=svg.append('g');
+  const gTerrain=svgO.append('g'), gArrows=svgO.append('g'), gPlaces=svgO.append('g'), gTerrLabels=svgO.append('g'), gBattles=svgO.append('g'), gArmies=svgO.append('g'), gPeople=svgO.append('g');
   const OVER=[gTerrain,gArrows,gPlaces,gTerrLabels,gBattles,gArmies,gPeople];
-  const gEdit=svg.append('g').attr('class','ms-edit-layer');
+  const gEdit=svgO.append('g').attr('class','ms-edit-layer');
 
   /* ---------- geometry ---------- */
   let geomCache={}, lod=50, terrLod=50;
@@ -215,7 +220,8 @@ function create(container,opts){
         if(ANIM&&!a._inherited)t.attr('opacity',0).transition().delay(500+i*200+k*90).duration(300).attr('opacity',1);});
       if(a.label){const ys=offs.map(o=>o[1]),xs=offs.map(o=>o[0]);
         const lp=a.labelAt==='below'?[d3.mean(xs),d3.max(ys)+r+14,'bottom']:[d3.mean(xs),d3.min(ys)-r-14,'top'];
-        labelBox(inner,a.label,'count-text',lp[0],lp[1],lp[2]);}
+        const lg=inner.append('g');labelBox(lg,a.label,'count-text',lp[0],lp[1],lp[2]);
+        if(ANIM&&!a._inherited)lg.attr('opacity',0).transition().delay(500+i*200+n*90).duration(350).attr('opacity',1);}
     });
   }
   function buildBattles(list){
@@ -308,12 +314,16 @@ function create(container,opts){
       pop(g,700+i*150,p);
     });
     if(card){
-      elCard.innerHTML=`<div class="ph" style="background:linear-gradient(160deg,${colorOf(card.faction)},#111)">${esc(initials(card.name))}</div>`+
+      if(!(elCard.dataset.who===card.name&&elCard.dataset.on==='1'))elCard.innerHTML=`<div class="ph" style="background:linear-gradient(160deg,${colorOf(card.faction)},#111)">${esc(initials(card.name))}</div>`+
         (card.image?`<img src="${esc(url(card.image))}" alt="" onerror="this.remove()">`:'')+
         `<div class="fade"></div>${card.credit?`<div class="credit">${esc(card.credit)}</div>`:''}<div class="name">${esc(card.name)}</div>${card.years?`<div class="years">${esc(card.years)}</div>`:''}`;
-      const same=elCard.dataset.who===card.name&&elCard.classList.contains('on'); elCard.dataset.who=card.name;
-      if(ANIM&&!same){elCard.classList.remove('on');setTimeout(()=>elCard.classList.add('on'),1200);} else elCard.classList.add('on');
-    } else {elCard.classList.remove('on');elCard.dataset.who='';}
+      const same=elCard.dataset.who===card.name&&elCard.dataset.on==='1'; elCard.dataset.who=card.name; elCard.dataset.on='1';
+      const c=d3.select(elCard).interrupt();
+      if(ANIM&&!same) c.style('opacity',0).style('transform','translateX(70px)').transition().delay(250).duration(750).ease(d3.easeCubicOut)
+        .style('opacity',1).style('transform','translateX(0px)');
+      else c.style('opacity',1).style('transform','translateX(0px)');
+    } else {elCard.dataset.who='';elCard.dataset.on='';
+      const c=d3.select(elCard).interrupt(); if(ANIM) c.transition().duration(350).style('opacity',0).style('transform','translateX(70px)'); else c.style('opacity',0);}
   }
   function buildTerrLabels(ids){
     (ids||[]).forEach((tid,i)=>{
@@ -356,8 +366,10 @@ function create(container,opts){
     all.order();
   }
   // chọn mức chi tiết theo độ phóng; tải 1:10m khi cần rồi vẽ lại
+  let lodLock=null; // khi camera đang bay: giữ cố định mức chi tiết để bờ biển không "nhảy" giữa chừng
+  const needs10=c=>c&&c.scale>LOD10_SCALE;
   function pickLod(){
-    const want=cam&&cam.scale>LOD10_SCALE?10:50;
+    const want=lodLock||(needs10(cam)?10:50);
     // chỉ vẽ lại một lần khi tải xong (nếu tải lỗi thì giữ dữ liệu cũ, không lặp lại)
     if(want===10&&!DATA[10]&&!loading.d10)ensure10().then(()=>{if(DATA[10]&&cam&&cam.scale>LOD10_SCALE)redraw();});
     if(!DATA[50].water&&!loading.w50)ensureWater50().then(()=>{if(DATA[50].water)redraw();});
@@ -418,28 +430,98 @@ function create(container,opts){
     delete out.extends; return out;
   }
   let idx=0, current={};
-  function build(sc,anim){
-    ANIM=anim; svg.interrupt(); svg.selectAll('*').interrupt();
+  function build(sc,anim,opt){
+    ANIM=anim; if(!(opt&&opt.keepTransitions)){svg.interrupt(); svg.selectAll('*').interrupt(); svgO.selectAll('*').interrupt();}
     OVER.forEach(g=>g.selectAll('*').remove()); items=[]; arrowsList=[]; terrainList=[]; refs=new Map();
-    drawTerritories(sc.territories,ANIM);
+    if(!(opt&&opt.skipTerritories))drawTerritories(sc.territories,ANIM);
     buildTerrLabels((sc.territories||[]).filter(t=>!(sc.hideLabels||[]).includes(t)));
     buildTerrain(sc.terrain); buildPlaces(sc.places); buildArrows(sc.arrows); buildBattles(sc.battles); buildArmies(sc.armies); buildPeople(sc.people);
-    elYear.textContent=sc.year||''; elHeading.textContent=sc.heading||'';
+    if(!(opt&&opt.skipText)){elYear.textContent=sc.year||''; elHeading.textContent=sc.heading||'';}
     // edit mode: a transparent hit area so the gaps between tokens/labels are still grabbable
-    if(EDIT) svg.selectAll('[data-ref]').each(function(){const k=this.getAttribute('data-ref');if(/^(arrows|terrain):/.test(k))return;
+    if(EDIT) svgO.selectAll('[data-ref]').each(function(){const k=this.getAttribute('data-ref');if(/^(arrows|terrain):/.test(k))return;
       const bb=this.getBBox();d3.select(this).insert('rect',':first-child').attr('x',bb.x-6).attr('y',bb.y-6).attr('width',bb.width+12).attr('height',bb.height+12).attr('fill','transparent');});
   }
+  // ----- chuyển cảnh mượt -----
+  // 1) lớp phủ cũ mờ dần; 2) camera bay theo đường "lùi ra – tiến vào" (d3.interpolateZoom, van Wijk & Nuij);
+  // 3) lãnh thổ đổi màu mờ dần trong lúc bay; 4) số năm chạy dần; 5) lớp phủ mới hiện sau khi camera tới nơi.
+  let animEnd=0;
+  const now=()=>performance.now();
+  function ghostOut(){
+    const ghost=svgO.insert('g','.ms-edit-layer').attr('class','ms-ghost').attr('pointer-events','none');
+    OVER.forEach(g=>{for(const n of [...g.node().childNodes])ghost.node().appendChild(n);});
+    ghost.transition().duration(320).ease(d3.easeCubicIn).attr('opacity',0).remove();
+  }
+  function animateYear(from,to,dur){
+    const a=parseInt(from,10),b=parseInt(to,10);
+    const plain=v=>String(v||'').trim()===String(parseInt(v,10));
+    d3.select(elYear).interrupt();
+    if(!to){elYear.textContent='';return;}
+    if(plain(from)&&plain(to)&&a!==b&&dur>0){
+      d3.select(elYear).transition().duration(dur).ease(d3.easeCubicInOut).tween('y',()=>t=>{elYear.textContent=String(Math.round(a+(b-a)*t));});
+    } else if(from!==to&&dur>0){
+      d3.select(elYear).style('opacity',1).transition().duration(220).style('opacity',0).on('end',()=>{elYear.textContent=to;})
+        .transition().duration(320).style('opacity',1);
+    } else elYear.textContent=to;
+  }
+  function headingTo(h,anim){
+    d3.select(elHeading).interrupt();
+    if((elHeading.textContent||'')===(h||''))return;
+    if(!anim){elHeading.textContent=h||'';d3.select(elHeading).style('opacity',1);return;}
+    d3.select(elHeading).transition().duration(250).style('opacity',0).on('end',()=>{elHeading.textContent=h||'';})
+      .transition().delay(200).duration(450).style('opacity',1);
+  }
+  function overlaysDuration(sc){
+    const nA=(sc.arrows||[]).filter(a=>!a._inherited).length;
+    return Math.max(2600, 1000+Math.max(0,nA-1)*450+1700);
+  }
   function show(i,animate){
-    idx=Math.max(0,Math.min(S.scenes.length-1,i)); const sc=current=resolveScene(S.scenes[idx]); const anim=!!animate&&!STATIC;
+    idx=Math.max(0,Math.min(S.scenes.length-1,i));
+    const prevYear=current&&current.year, sc=current=resolveScene(S.scenes[idx]); const anim=!!animate&&!STATIC;
     const target=cameraFor(sc);
-    build(sc,anim);
-    const moving=cam&&Math.abs(cam.scale-target.scale)/target.scale+Math.abs(cam.lon-target.lon)+Math.abs(cam.lat-target.lat)>1e-3;
-    if(anim&&cam&&!moving){ setCam(target); redraw(); arrowsList.forEach(a=>a.start?a.start():(a.drawn=true,a.update())); }
-    else if(anim&&cam){
-      const from=cam; OVER.forEach(g=>g.attr('opacity',0));
-      svg.transition('cam').duration(1500).ease(d3.easeCubicInOut).tween('cam',()=>t=>{setCam(lerpCam(from,target,t));redraw();})
-        .on('end',()=>{OVER.forEach(g=>g.attr('opacity',1));arrowsList.forEach(a=>a.start&&a.start());});
-    } else { setCam(target); redraw(); OVER.forEach(g=>g.attr('opacity',1)); arrowsList.forEach(a=>{a.drawn=true;a.update();}); }
+    if(!anim||!cam){
+      lodLock=null; build(sc,false); setCam(target); redraw(); OVER.forEach(g=>g.attr('opacity',1)); arrowsList.forEach(a=>{a.drawn=true;a.update();});
+      d3.select(elYear).interrupt().style('opacity',1); d3.select(elHeading).interrupt().style('opacity',1); relief.interrupt().attr('opacity',.85);
+      animEnd=now(); return;
+    }
+    svg.interrupt('cam'); svg.selectAll('*').interrupt(); svgO.selectAll('*').interrupt();
+    const from={...cam};
+    const moving=Math.abs(from.scale-target.scale)/target.scale+Math.abs(from.lon-target.lon)+Math.abs(from.lat-target.lat)>1e-3;
+    if(!moving){
+      // cùng khung nhìn (vd bước tiếp của một trận): chỉ thêm phần mới
+      build(sc,true,{skipText:true}); setCam(target); redraw(); arrowsList.forEach(a=>a.start?a.start():(a.drawn=true,a.update()));
+      animateYear(prevYear,sc.year,700); headingTo(sc.heading,true);
+      animEnd=now()+overlaysDuration(sc); return;
+    }
+    ghostOut();
+    // lãnh thổ: đổi ngay từ đầu chuyến bay (mờ dần); lớp phủ dựng sau khi tới nơi
+    ANIM=true; drawTerritories(sc.territories,true);
+    OVER.forEach(g=>g.selectAll('*').remove()); items=[]; arrowsList=[]; terrainList=[]; refs=new Map();
+    buildPeople([]); // ẩn thẻ cũ
+    // đường bay
+    const wdeg=c=>W/c.scale*180/Math.PI;
+    let dl=target.lon-from.lon; if(dl>180)dl-=360; if(dl<-180)dl+=360;
+    const sameType=(from.type||'region')===(target.type||'region');
+    const zi=d3.interpolateZoom([from.lon,from.lat,wdeg(from)],[from.lon+dl,target.lat,wdeg(target)]);
+    const dur=Math.round(Math.max(1400,Math.min(3200,zi.duration*0.9)));
+    lodLock=(needs10(from)||needs10(target))&&DATA[10]?10:null;
+    animateYear(prevYear,sc.year,dur); headingTo(sc.heading,true);
+    relief.interrupt().transition().duration(dur*0.4).attr('opacity',.25).transition().delay(dur*0.2).duration(dur*0.4).attr('opacity',.85);
+    svg.transition('cam').duration(dur).ease(d3.easeCubicInOut).tween('cam',()=>t=>{
+      let c;
+      if(sameType){const [lo,la,w]=zi(t);c={type:target.type,lon:lo,lat:la,scale:W/(w*Math.PI/180),tx:from.tx+(target.tx-from.tx)*t,ty:from.ty+(target.ty-from.ty)*t};}
+      else c=lerpCam(from,target,t);
+      setCam(c); redraw();
+    }).on('end',()=>{
+      lodLock=null; setCam(target); redraw();
+      build(sc,true,{skipTerritories:true,skipText:true,keepTransitions:true});
+      OVER.forEach(g=>g.attr('opacity',1)); redraw(); arrowsList.forEach(a=>a.start&&a.start());
+    });
+    animEnd=now()+dur+overlaysDuration(sc);
+  }
+  // chuẩn bị dữ liệu cần cho cảnh i (dùng trước khi quay video để không bị giật vì tải dữ liệu)
+  async function prepare(i){
+    const sc=resolveScene(S.scenes[Math.max(0,Math.min(S.scenes.length-1,i))]);
+    await ensureWater50(); if(needs10(cameraFor(sc)))await ensure10();
   }
   // Rebuild the current scene after edits, keeping the camera where it is.
   function refresh(opt){
@@ -456,8 +538,8 @@ function create(container,opts){
     await new Promise(r=>setTimeout(r,200));
   }
   const api={
-    W,H,svg,editLayer:gEdit,container,
-    show, refresh, redraw, whenReady, resolveScene,
+    W,H,svg,svgOver:svgO,editLayer:gEdit,container,
+    show, refresh, redraw, whenReady, resolveScene, prepare, animEnd:()=>animEnd,
     reposition:positionAll,
     setStory(s,b){S=s;if(b!==undefined)base=b;geomCache={};gTerr.selectAll('*').remove();},
     story:()=>S, index:()=>idx, scene:()=>current, count:()=>S.scenes.length,
