@@ -1,19 +1,22 @@
 {
-  "title": "Kháng chiến chống Nguyên Mông 1285–1288",
+  "title": {
+    "vi": "Kháng chiến chống Nguyên Mông 1285–1288",
+    "en": "The Trần Resistance against the Mongol Yuan, 1285–1288"
+  },
   "holdSeconds": 7,
   "factions": {
     "daiviet": {
-      "name": "Đại Việt (nhà Trần)",
+      "name": {"vi":"Đại Việt (nhà Trần)","en":"Đại Việt (Trần dynasty)"},
       "color": "#d6423a",
-      "flag": {"type":"letter","bg":"#b3261e","fg":"#f6c300","text":"陳"}
+      "flag": {"type":"country","code":"vn"}
     },
     "mongol": {
-      "name": "Nhà Nguyên – Mông Cổ",
+      "name": {"vi":"Nhà Nguyên – Mông Cổ","en":"Mongol Yuan"},
       "color": "#2f6bc8",
-      "flag": {"type":"letter","bg":"#1d3f7a","fg":"#ffffff","text":"元"}
+      "flag": {"type":"country","code":"mn"}
     },
     "champa": {
-      "name": "Chiêm Thành",
+      "name": {"vi":"Chiêm Thành","en":"Champa"},
       "color": "#d8a23a",
       "flag": {"type":"letter","bg":"#8a5a12","fg":"#ffffff","text":"占"}
     }
@@ -21,7 +24,7 @@
   "territories": {
     "mongol": {
       "faction": "mongol",
-      "label": "Đế quốc Mông Cổ – Nhà Nguyên",
+      "label": {"vi":"Đế quốc Mông Cổ – Nhà Nguyên","en":"Mongol Empire – Yuan"},
       "add": ["CLIO:Mongol Empire@1285"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0",
       "labelAt": [88,47],
@@ -29,7 +32,7 @@
     },
     "champa": {
       "faction": "champa",
-      "label": "Chiêm Thành",
+      "label": {"vi":"Chiêm Thành","en":"Champa"},
       "add": ["CLIO:Chámpa@1285"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0; bờ biển và đảo ghép từ Natural Earth (Việt Nam hiện đại), chia tại vĩ tuyến 16,94° theo ranh giới Cliopatria",
       "labelAt": [108.4,14.6],
@@ -39,7 +42,7 @@
     },
     "daiviet": {
       "faction": "daiviet",
-      "label": "Đại Việt",
+      "label": {"vi":"Đại Việt","en":"Đại Việt"},
       "add": ["CLIO:Đại Việt@1285"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0; bờ biển và đảo ghép từ Natural Earth (Việt Nam hiện đại), chia tại vĩ tuyến 16,94° theo ranh giới Cliopatria",
       "labelAt": [105,19.4],
@@ -49,10 +52,26 @@
     }
   },
   "people": {
-    "tran-hung-dao": {"name":"Trần Hưng Đạo","years":"~1228 – 1300","faction":"daiviet"},
-    "tran-nhan-tong": {"name":"Trần Nhân Tông","years":"1258 – 1308","faction":"daiviet"},
-    "tran-khanh-du": {"name":"Trần Khánh Dư","years":"? – 1339","faction":"daiviet"},
-    "kublai": {"name":"Hốt Tất Liệt","years":"Đại hãn 1260 – 1294","faction":"mongol"}
+    "tran-hung-dao": {
+      "name": {"vi":"Trần Hưng Đạo","en":"Trần Hưng Đạo"},
+      "years": {"vi":"~1228 – 1300","en":"c. 1228 – 1300"},
+      "faction": "daiviet"
+    },
+    "tran-nhan-tong": {
+      "name": {"vi":"Trần Nhân Tông","en":"Emperor Trần Nhân Tông"},
+      "years": "1258 – 1308",
+      "faction": "daiviet"
+    },
+    "tran-khanh-du": {
+      "name": {"vi":"Trần Khánh Dư","en":"Trần Khánh Dư"},
+      "years": "? – 1339",
+      "faction": "daiviet"
+    },
+    "kublai": {
+      "name": {"vi":"Hốt Tất Liệt","en":"Kublai Khan"},
+      "years": {"vi":"Đại hãn 1260 – 1294","en":"Great Khan 1260 – 1294"},
+      "faction": "mongol"
+    }
   },
   "shapes": {
     "CLIO:Đại Việt@1285": {
@@ -121,10 +140,23 @@
       "territories": ["mongol","champa","daiviet"],
       "hideLabels": ["champa","daiviet"],
       "places": [
-        {"name":"Đại Đô (Bắc Kinh)","at":[116.4,39.9],"type":"capital","anchor":"right"},
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"}
+        {
+          "name": {"vi":"Đại Đô (Bắc Kinh)","en":"Khanbaliq (Beijing)"},
+          "at": [116.4,39.9],
+          "type": "capital",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        }
       ],
-      "narration": "Cuối thế kỷ 13, Đế quốc Mông Cổ là đế quốc liền một khối lớn nhất lịch sử. Năm 1279, Hốt Tất Liệt diệt nhà Tống, làm chủ toàn bộ Trung Hoa với quốc hiệu Nguyên. Phía nam chỉ còn Đại Việt và Chiêm Thành."
+      "narration": {
+        "vi": "Cuối thế kỷ 13, Đế quốc Mông Cổ là đế quốc liền một khối lớn nhất lịch sử. Năm 1279, Hốt Tất Liệt diệt nhà Tống, làm chủ toàn bộ Trung Hoa với quốc hiệu Nguyên. Phía nam chỉ còn Đại Việt và Chiêm Thành.",
+        "en": "By the late 13th century the Mongol Empire was the largest contiguous empire in history. In 1279 Kublai Khan destroyed the Song and ruled all of China as the Yuan dynasty. To the south, only Đại Việt and Champa remained."
+      }
     },
     {
       "id": "muon-duong",
@@ -132,63 +164,109 @@
       "bbox": [100,9,114,25.5],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Vijaya ≈","at":[109.05,13.95],"type":"capital","anchor":"left"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Vijaya ≈","en":"Vijaya ≈"},
+          "at": [109.05,13.95],
+          "type": "capital",
+          "anchor": "left"
+        }
       ],
       "people": [
         {"id":"kublai","at":[110.5,23.6],"card":true}
       ],
-      "narration": "Năm 1283, quân Nguyên do Toa Đô chỉ huy đánh Chiêm Thành bằng đường biển nhưng sa lầy. Nhà Nguyên đòi Đại Việt cho mượn đường đánh Chiêm Thành và cấp lương. Nhà Trần từ chối — chiến tranh không thể tránh khỏi."
+      "narration": {
+        "vi": "Năm 1283, quân Nguyên do Toa Đô chỉ huy đánh Chiêm Thành bằng đường biển nhưng sa lầy. Nhà Nguyên đòi Đại Việt cho mượn đường đánh Chiêm Thành và cấp lương. Nhà Trần từ chối — chiến tranh không thể tránh khỏi.",
+        "en": "In 1283 a Yuan fleet under Sogetu attacked Champa but became bogged down. The Yuan demanded that Đại Việt let its armies pass through and supply them. The Trần court refused — war became inevitable."
+      }
     },
     {
       "id": "hai-gong-kim-1285",
       "year": "1285",
-      "heading": "Lần thứ hai · 1285",
+      "heading": {"vi":"Lần thứ hai · 1285","en":"Second invasion · 1285"},
       "bbox": [101.5,12.5,111.5,23.6],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Lạng Sơn","at":[106.758,21.848],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Lạng Sơn","en":"Lạng Sơn"},
+          "at": [106.758,21.848],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "mongol",
-          "label": "Thoát Hoan",
+          "label": {"vi":"Thoát Hoan","en":"Toghon"},
           "labelPos": 0.25,
           "path": [[106.9,22.7],[106.73,22.02],[106.758,21.848],[106.667,21.667],[106.326,21.152],[106,21.08]]
         },
         {
           "faction": "mongol",
-          "label": "Toa Đô",
+          "label": {"vi":"Toa Đô","en":"Sogetu"},
           "labelPos": 0.35,
           "path": [[109.05,13.95],[108.3,16],[106.7,17.6],[105.68,18.67],[105.85,19.6]]
         }
       ],
-      "narration": "Đầu năm 1285, quân Nguyên tấn công theo hai gọng kìm: Thoát Hoan — con trai Hốt Tất Liệt — từ phía bắc qua Lạng Sơn; Toa Đô từ Chiêm Thành đánh ngược ra bắc qua Nghệ An, Thanh Hóa. Sử Việt chép quân Nguyên tới 50 vạn; các nhà nghiên cứu hiện đại ước tính thấp hơn nhiều."
+      "narration": {
+        "vi": "Đầu năm 1285, quân Nguyên tấn công theo hai gọng kìm: Thoát Hoan — con trai Hốt Tất Liệt — từ phía bắc qua Lạng Sơn; Toa Đô từ Chiêm Thành đánh ngược ra bắc qua Nghệ An, Thanh Hóa. Sử Việt chép quân Nguyên tới 50 vạn; các nhà nghiên cứu hiện đại ước tính thấp hơn nhiều.",
+        "en": "In early 1285 the Yuan struck in a pincer: Prince Toghon, Kublai’s son, from the north through Lạng Sơn; Sogetu from Champa, northward through Nghệ An and Thanh Hóa. Vietnamese annals speak of 500,000 men; modern historians estimate far fewer."
+      }
     },
     {
       "id": "vuon-khong-nha-trong",
       "year": "1285",
-      "heading": "Vườn không nhà trống",
+      "heading": {"vi":"Vườn không nhà trống","en":"Scorched earth"},
       "bbox": [104.9,19.4,107.4,22.2],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Vạn Kiếp","at":[106.326,21.152],"type":"fort","anchor":"right"},
-        {"name":"Thiên Trường","at":[106.17,20.43],"type":"city","anchor":"right"},
-        {"name":"Thanh Hóa","at":[105.78,19.81],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Vạn Kiếp","en":"Vạn Kiếp"},
+          "at": [106.326,21.152],
+          "type": "fort",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Thiên Trường","en":"Thiên Trường"},
+          "at": [106.17,20.43],
+          "type": "city",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Thanh Hóa","en":"Thanh Hóa"},
+          "at": [105.78,19.81],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "mongol",
           "path": [[106.326,21.152],[106.05,21.1],[105.9,21.05]],
-          "label": "Quân Nguyên",
+          "label": {"vi":"Quân Nguyên","en":"Yuan army"},
           "labelPos": 0.3
         },
         {
           "faction": "daiviet",
           "style": "dashed",
-          "label": "Triều đình rút lui",
+          "label": {"vi":"Triều đình rút lui","en":"Court withdraws"},
           "labelPos": 0.45,
           "path": [[105.85,20.98],[106.05,20.65],[106.17,20.43],[105.95,20.1],[105.8,19.86]]
         }
@@ -196,39 +274,62 @@
       "people": [
         {"id":"tran-hung-dao","at":[106.75,21.55],"card":true}
       ],
-      "narration": "Trần Hưng Đạo không giữ kinh thành bằng mọi giá. Quân dân bỏ Thăng Long, mang theo lương thực — “vườn không nhà trống”. Triều đình lui về Thiên Trường rồi Thanh Hóa, bảo toàn lực lượng chờ thời cơ, trong khi quân Nguyên chiếm một kinh thành trống rỗng và dần thiếu lương.",
+      "narration": {
+        "vi": "Trần Hưng Đạo không giữ kinh thành bằng mọi giá. Quân dân bỏ Thăng Long, mang theo lương thực — “vườn không nhà trống”. Triều đình lui về Thiên Trường rồi Thanh Hóa, bảo toàn lực lượng chờ thời cơ, trong khi quân Nguyên chiếm một kinh thành trống rỗng và dần thiếu lương.",
+        "en": "Trần Hưng Đạo did not defend the capital at all costs. Soldiers and civilians abandoned Thăng Long, taking their food with them. The court fell back to Thiên Trường and then Thanh Hóa, preserving its forces while the Yuan occupied an empty city and began to run short of supplies."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
       "id": "phan-cong-1285",
       "year": "1285",
-      "heading": "Phản công · hè 1285",
+      "heading": {"vi":"Phản công · hè 1285","en":"Counter-offensive · summer 1285"},
       "scaleBar": true,
       "bbox": [105.55,20.6,106.4,21.2],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Chương Dương ≈","at":[105.9,20.87],"type":"city","anchor":"left"},
-        {"name":"Hàm Tử ≈","at":[105.97,20.82],"type":"city","anchor":"right"},
-        {"name":"Tây Kết ≈","at":[106,20.77],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Chương Dương ≈","en":"Chương Dương ≈"},
+          "at": [105.9,20.87],
+          "type": "city",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Hàm Tử ≈","en":"Hàm Tử ≈"},
+          "at": [105.97,20.82],
+          "type": "city",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Tây Kết ≈","en":"Tây Kết ≈"},
+          "at": [106,20.77],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "daiviet",
-          "label": "Trần Nhật Duật",
+          "label": {"vi":"Trần Nhật Duật","en":"Trần Nhật Duật"},
           "labelPos": 0.3,
           "path": [[106.25,20.65],[106.08,20.74],[105.99,20.81]]
         },
         {
           "faction": "daiviet",
-          "label": "Trần Quang Khải",
+          "label": {"vi":"Trần Quang Khải","en":"Trần Quang Khải"},
           "labelPos": 0.35,
           "path": [[105.75,20.68],[105.85,20.78],[105.9,20.86]]
         },
         {
           "faction": "daiviet",
           "path": [[105.92,20.9],[105.88,20.98],[105.85,21.02]],
-          "label": "Giải phóng Thăng Long",
+          "label": {"vi":"Giải phóng Thăng Long","en":"Thăng Long retaken"},
           "labelPos": 0.6
         }
       ],
@@ -237,7 +338,10 @@
         {"at":[105.9,20.87]},
         {"at":[106,20.77]}
       ],
-      "narration": "Mùa hè 1285, quân Trần phản công dọc sông Hồng: thắng ở Hàm Tử, ở Chương Dương (khoảng 24/6/1285, Trần Quang Khải chỉ huy) rồi giải phóng Thăng Long. Ở Tây Kết, cánh quân Toa Đô bị tiêu diệt, Toa Đô tử trận.",
+      "narration": {
+        "vi": "Mùa hè 1285, quân Trần phản công dọc sông Hồng: thắng ở Hàm Tử, ở Chương Dương (khoảng 24/6/1285, Trần Quang Khải chỉ huy) rồi giải phóng Thăng Long. Ở Tây Kết, cánh quân Toa Đô bị tiêu diệt, Toa Đô tử trận.",
+        "en": "In summer 1285 the Trần struck back along the Red River: victories at Hàm Tử and Chương Dương (around 24 June 1285, under Trần Quang Khải), then the recapture of Thăng Long. At Tây Kết, Sogetu’s army was destroyed and Sogetu himself was killed."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
@@ -246,15 +350,30 @@
       "bbox": [105.5,20.8,107.2,22.5],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Vạn Kiếp","at":[106.326,21.152],"type":"fort","anchor":"right"},
-        {"name":"Lạng Sơn","at":[106.758,21.848],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Vạn Kiếp","en":"Vạn Kiếp"},
+          "at": [106.326,21.152],
+          "type": "fort",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Lạng Sơn","en":"Lạng Sơn"},
+          "at": [106.758,21.848],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "mongol",
           "style": "dashed",
-          "label": "Thoát Hoan tháo chạy",
+          "label": {"vi":"Thoát Hoan tháo chạy","en":"Toghon flees"},
           "labelPos": 0.55,
           "path": [[105.9,21.05],[106.326,21.152],[106.667,21.667],[106.758,21.848],[106.85,22.4]]
         }
@@ -262,54 +381,85 @@
       "battles": [
         {"at":[106.36,21.2]}
       ],
-      "narration": "Thoát Hoan rút chạy về phương bắc và bị chặn đánh ở Vạn Kiếp. Sử cũ chép ông phải chui vào ống đồng để quân lính kéo chạy. Cuộc xâm lược lần thứ hai thất bại hoàn toàn.",
+      "narration": {
+        "vi": "Thoát Hoan rút chạy về phương bắc và bị chặn đánh ở Vạn Kiếp. Sử cũ chép ông phải chui vào ống đồng để quân lính kéo chạy. Cuộc xâm lược lần thứ hai thất bại hoàn toàn.",
+        "en": "Toghon fled north and was ambushed at Vạn Kiếp. Old chronicles say he hid inside a bronze tube while his soldiers dragged him to safety. The second invasion had failed completely."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
       "id": "lan-ba-1287",
       "year": "1287",
-      "heading": "Lần thứ ba · 1287",
+      "heading": {"vi":"Lần thứ ba · 1287","en":"Third invasion · 1287"},
       "bbox": [104.9,19.9,109.3,23],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Vạn Kiếp","at":[106.326,21.152],"type":"fort","anchor":"bottom"},
-        {"name":"Khâm Châu","at":[108.62,21.95],"type":"city","anchor":"right"},
-        {"name":"Vân Đồn ≈","at":[107.45,21.05],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Vạn Kiếp","en":"Vạn Kiếp"},
+          "at": [106.326,21.152],
+          "type": "fort",
+          "anchor": "bottom"
+        },
+        {
+          "name": {"vi":"Khâm Châu","en":"Qinzhou"},
+          "at": [108.62,21.95],
+          "type": "city",
+          "anchor": "right"
+        },
+        {
+          "name": {"vi":"Vân Đồn ≈","en":"Vân Đồn ≈"},
+          "at": [107.45,21.05],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "mongol",
-          "label": "Thoát Hoan",
+          "label": {"vi":"Thoát Hoan","en":"Toghon"},
           "labelPos": 0.3,
           "path": [[106.9,22.6],[106.73,22.02],[106.758,21.848],[106.667,21.667],[106.36,21.2]]
         },
         {
           "faction": "mongol",
-          "label": "Ô Mã Nhi (thủy quân)",
+          "label": {"vi":"Ô Mã Nhi (thủy quân)","en":"Omar (fleet)"},
           "labelPos": 0.18,
           "path": [[108.62,21.95],[108.1,21.55],[107.6,21.15],[107.1,20.92],[106.8,20.9],[106.45,21.1]]
         },
         {
           "faction": "mongol",
           "style": "dashed",
-          "label": "Thuyền lương Trương Văn Hổ",
+          "label": {"vi":"Thuyền lương Trương Văn Hổ","en":"Zhang Wenhu supply fleet"},
           "labelPos": 0.3,
           "path": [[108.6,21.45],[108.1,21.2],[107.62,21.02]]
         }
       ],
-      "narration": "Cuối năm 1287, nhà Nguyên tấn công lần ba: Thoát Hoan đi đường bộ qua Lạng Sơn, Ô Mã Nhi chỉ huy thủy quân từ Khâm Châu vượt biển vào sông Bạch Đằng, theo sau là đoàn thuyền chở lương của Trương Văn Hổ. Quân số tùy nguồn, khoảng 10–17 vạn.",
+      "narration": {
+        "vi": "Cuối năm 1287, nhà Nguyên tấn công lần ba: Thoát Hoan đi đường bộ qua Lạng Sơn, Ô Mã Nhi chỉ huy thủy quân từ Khâm Châu vượt biển vào sông Bạch Đằng, theo sau là đoàn thuyền chở lương của Trương Văn Hổ. Quân số tùy nguồn, khoảng 10–17 vạn.",
+        "en": "In late 1287 the Yuan invaded for the third time: Toghon overland through Lạng Sơn, while Omar led a fleet from Qinzhou across the sea into the Bạch Đằng River, followed by Zhang Wenhu’s supply convoy. Estimates of their strength range from about 100,000 to 170,000."
+      },
       "hideLabels": ["daiviet"]
     },
     {
       "id": "van-don",
       "year": "1288",
-      "heading": "Trận Vân Đồn",
+      "heading": {"vi":"Trận Vân Đồn","en":"Battle of Vân Đồn"},
       "scaleBar": true,
       "bbox": [106.95,20.75,107.95,21.4],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Vân Đồn ≈","at":[107.45,21.05],"type":"city","anchor":"left"}
+        {
+          "name": {"vi":"Vân Đồn ≈","en":"Vân Đồn ≈"},
+          "at": [107.45,21.05],
+          "type": "city",
+          "anchor": "left"
+        }
       ],
       "armies": [
         {
@@ -318,13 +468,13 @@
           "n": 4,
           "formation": "line",
           "angle": -30,
-          "label": "Thuyền lương"
+          "label": {"vi":"Thuyền lương","en":"Supply ships"}
         }
       ],
       "arrows": [
         {
           "faction": "daiviet",
-          "label": "Trần Khánh Dư",
+          "label": {"vi":"Trần Khánh Dư","en":"Trần Khánh Dư"},
           "labelPos": 0.3,
           "path": [[107.25,21.2],[107.4,21.17],[107.53,21.14]]
         }
@@ -335,13 +485,16 @@
       "people": [
         {"id":"tran-khanh-du","at":[107.15,21.28],"card":true}
       ],
-      "narration": "Đầu năm 1288, Trần Khánh Dư chặn đánh đoàn thuyền lương ở vùng Vân Đồn, đánh chìm và cướp phần lớn lương thực. Quân Nguyên ở Vạn Kiếp và Thăng Long lâm vào cảnh đói, buộc phải tính đường rút về nước.",
+      "narration": {
+        "vi": "Đầu năm 1288, Trần Khánh Dư chặn đánh đoàn thuyền lương ở vùng Vân Đồn, đánh chìm và cướp phần lớn lương thực. Quân Nguyên ở Vạn Kiếp và Thăng Long lâm vào cảnh đói, buộc phải tính đường rút về nước.",
+        "en": "In early 1288 Trần Khánh Dư intercepted the supply convoy near Vân Đồn, sinking or seizing most of the grain. The Yuan armies at Vạn Kiếp and Thăng Long began to starve and had to plan their withdrawal."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
       "id": "bach-dang-bay",
       "year": "1288",
-      "heading": "Trận Bạch Đằng",
+      "heading": {"vi":"Trận Bạch Đằng","en":"Battle of Bạch Đằng"},
       "scaleBar": true,
       "bbox": [106.6,20.85,106.9,21.03],
       "territories": ["mongol","champa","daiviet"],
@@ -353,8 +506,18 @@
         }
       ],
       "places": [
-        {"name":"Bãi cọc ≈","at":[106.765,20.915],"type":"none","anchor":"bottom"},
-        {"name":"Cửa sông Bạch Đằng ≈","at":[106.76,20.86],"type":"none","anchor":"right"}
+        {
+          "name": {"vi":"Bãi cọc ≈","en":"Stake field ≈"},
+          "at": [106.765,20.915],
+          "type": "none",
+          "anchor": "bottom"
+        },
+        {
+          "name": {"vi":"Cửa sông Bạch Đằng ≈","en":"Bạch Đằng estuary ≈"},
+          "at": [106.76,20.86],
+          "type": "none",
+          "anchor": "right"
+        }
       ],
       "armies": [
         {
@@ -363,7 +526,7 @@
           "n": 4,
           "formation": "line",
           "angle": 25,
-          "label": "Thủy quân Ô Mã Nhi",
+          "label": {"vi":"Thủy quân Ô Mã Nhi","en":"Omar’s fleet"},
           "size": 22
         },
         {"faction":"daiviet","at":[106.715,20.925],"n":2,"formation":"line","angle":90,"size":22},
@@ -372,7 +535,10 @@
       "people": [
         {"id":"tran-hung-dao","at":[106.66,20.9],"card":true}
       ],
-      "narration": "Biết quân Nguyên sẽ rút bằng đường sông Bạch Đằng, Trần Hưng Đạo cho đóng cọc gỗ đầu bịt sắt xuống lòng sông gần cửa biển, che khuất khi nước triều lên, quân mai phục hai bên bờ. Vị trí bãi cọc theo các bãi cọc khảo cổ ở Quảng Yên; bờ sông trên bản đồ là hiện đại, năm 1288 cửa sông khác nay.",
+      "narration": {
+        "vi": "Biết quân Nguyên sẽ rút bằng đường sông Bạch Đằng, Trần Hưng Đạo cho đóng cọc gỗ đầu bịt sắt xuống lòng sông gần cửa biển, che khuất khi nước triều lên, quân mai phục hai bên bờ. Vị trí bãi cọc theo các bãi cọc khảo cổ ở Quảng Yên; bờ sông trên bản đồ là hiện đại, năm 1288 cửa sông khác nay.",
+        "en": "Knowing the Yuan fleet would retreat down the Bạch Đằng, Trần Hưng Đạo had iron-tipped stakes driven into the riverbed near the estuary, hidden at high tide, with troops waiting on both banks. Stake positions follow the excavated stake fields at Quảng Yên; the coastline shown is modern."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
@@ -383,7 +549,7 @@
         {
           "faction": "mongol",
           "path": [[106.752,20.968],[106.76,20.952],[106.764,20.94]],
-          "label": "Rút ra biển",
+          "label": {"vi":"Rút ra biển","en":"Retreat to sea"},
           "labelPos": 0.55
         },
         {"faction":"daiviet","path":[[106.722,20.932],[106.74,20.932],[106.756,20.93]]},
@@ -392,7 +558,10 @@
       "battles": [
         {"at":[106.765,20.93],"size":1.2}
       ],
-      "narration": "Ngày 9/4/1288, quân Trần nhử thủy quân Nguyên vào bãi cọc lúc triều xuống. Thuyền Nguyên mắc cọc, vỡ đắm, bị đánh từ hai bờ. Toàn bộ đoàn thuyền bị tiêu diệt hoặc bắt sống, tướng Ô Mã Nhi bị bắt."
+      "narration": {
+        "vi": "Ngày 9/4/1288, quân Trần nhử thủy quân Nguyên vào bãi cọc lúc triều xuống. Thuyền Nguyên mắc cọc, vỡ đắm, bị đánh từ hai bờ. Toàn bộ đoàn thuyền bị tiêu diệt hoặc bắt sống, tướng Ô Mã Nhi bị bắt.",
+        "en": "On 9 April 1288 the Trần lured the Yuan fleet onto the stakes as the tide went out. Ships were impaled and wrecked, then attacked from both banks. The entire fleet was destroyed or captured, and its commander Omar was taken prisoner."
+      }
     },
     {
       "id": "rut-quan-1288",
@@ -400,16 +569,36 @@
       "bbox": [105.5,20.8,107.3,22.5],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"},
-        {"name":"Vạn Kiếp","at":[106.326,21.152],"type":"fort","anchor":"bottom"},
-        {"name":"Nội Bàng ≈","at":[106.55,21.35],"type":"city","anchor":"left"},
-        {"name":"Lạng Sơn","at":[106.758,21.848],"type":"city","anchor":"right"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Vạn Kiếp","en":"Vạn Kiếp"},
+          "at": [106.326,21.152],
+          "type": "fort",
+          "anchor": "bottom"
+        },
+        {
+          "name": {"vi":"Nội Bàng ≈","en":"Nội Bàng ≈"},
+          "at": [106.55,21.35],
+          "type": "city",
+          "anchor": "left"
+        },
+        {
+          "name": {"vi":"Lạng Sơn","en":"Lạng Sơn"},
+          "at": [106.758,21.848],
+          "type": "city",
+          "anchor": "right"
+        }
       ],
       "arrows": [
         {
           "faction": "mongol",
           "style": "dashed",
-          "label": "Thoát Hoan rút chạy",
+          "label": {"vi":"Thoát Hoan rút chạy","en":"Toghon retreats"},
           "labelPos": 0.3,
           "path": [[106.326,21.152],[106.55,21.35],[106.667,21.667],[106.758,21.848],[106.85,22.4]]
         }
@@ -418,7 +607,10 @@
         {"at":[106.55,21.35],"size":0.8},
         {"at":[106.667,21.667],"size":0.8}
       ],
-      "narration": "Cánh quân bộ của Thoát Hoan rút theo đường bộ qua Nội Bàng, Lạng Sơn, bị phục kích liên tiếp và chạy thoát về nước trong tình trạng tan tác.",
+      "narration": {
+        "vi": "Cánh quân bộ của Thoát Hoan rút theo đường bộ qua Nội Bàng, Lạng Sơn, bị phục kích liên tiếp và chạy thoát về nước trong tình trạng tan tác.",
+        "en": "Toghon’s land army retreated through Nội Bàng and Lạng Sơn, was ambushed again and again, and escaped back to China in disarray."
+      },
       "hideLabels": ["daiviet","mongol","champa"]
     },
     {
@@ -427,17 +619,31 @@
       "bbox": [96,6,122,29],
       "territories": ["mongol","champa","daiviet"],
       "places": [
-        {"name":"Thăng Long","at":[105.84,21.03],"type":"capital","anchor":"left"}
+        {
+          "name": {"vi":"Thăng Long","en":"Thăng Long"},
+          "at": [105.84,21.03],
+          "type": "capital",
+          "anchor": "left"
+        }
       ],
       "people": [
         {"id":"tran-nhan-tong","at":[100.5,25.5],"card":true}
       ],
-      "narration": "Ba lần kháng chiến (1258, 1285, 1287–1288) đều thắng lợi. Nhà Nguyên không bao giờ xâm lược Đại Việt nữa. Nhà Trần chủ động cầu hòa, giữ quan hệ triều cống để đổi lấy hòa bình lâu dài — một chiến thắng của cả quân sự lẫn ngoại giao."
+      "narration": {
+        "vi": "Ba lần kháng chiến (1258, 1285, 1287–1288) đều thắng lợi. Nhà Nguyên không bao giờ xâm lược Đại Việt nữa. Nhà Trần chủ động cầu hòa, giữ quan hệ triều cống để đổi lấy hòa bình lâu dài — một chiến thắng của cả quân sự lẫn ngoại giao.",
+        "en": "All three resistance wars (1258, 1285, 1287–88) ended in victory. The Yuan never invaded Đại Việt again. The Trần sought peace and kept a tributary relationship in exchange for lasting peace — a victory of both arms and diplomacy."
+      }
     }
   ],
   "credits": [
-    "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)",
-    "Bản đồ nền: Natural Earth",
-    "Vị trí có dấu ≈ là ước lượng; sông, bờ biển là hiện đại — cửa sông Bạch Đằng năm 1288 khác hiện nay"
+    {
+      "vi": "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)",
+      "en": "Historical borders: Cliopatria, Seshat Global History Databank (CC BY 4.0)"
+    },
+    {"vi":"Bản đồ nền: Natural Earth","en":"Base map: Natural Earth"},
+    {
+      "vi": "Vị trí có dấu ≈ là ước lượng; sông, bờ biển là hiện đại — cửa sông Bạch Đằng năm 1288 khác hiện nay",
+      "en": "Places marked ≈ are approximate; rivers and coastlines are modern — the Bạch Đằng estuary in 1288 differed from today"
+    }
   ]
 }

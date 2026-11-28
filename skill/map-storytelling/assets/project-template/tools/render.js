@@ -5,6 +5,7 @@
 //   node tools/render.js stories/<tên> --video [--hold 7] [--fps 60] [--scenes 3-6] → video/story.mp4 + timeline.md
 //     (xuất từng khung theo đồng hồ ảo: mượt 60 khung/giây, không rớt khung; --jobs N = số trình duyệt chạy song song)
 //   node tools/render.js stories/<tên> --scale 2       → ảnh 3840x2160
+//   thêm --lang en để xuất bản tiếng Anh (→ frames-en/, video-en/)
 // Cần: Node 18+, Playwright (npm i playwright && npx playwright install chromium); ffmpeg nếu muốn MP4.
 const { chromium } = require('playwright');
 const http = require('http'); const path = require('path'); const fs = require('fs'); const { execFileSync, spawn } = require('child_process');
@@ -29,8 +30,8 @@ let storyFile = storyDir.endsWith('.json') ? storyDir : path.join(storyDir, 'sto
 storyDir = path.dirname(storyFile);
 if (!fs.existsSync(storyFile)) { console.error('Không thấy', storyFile); process.exit(1); }
 if (!storyFile.startsWith(ROOT)) { console.error('Story phải nằm trong repo:', ROOT); process.exit(1); }
-const video = !!opt('video', false), only = opt('only', null), hold = Number(opt('hold', 7)), scale = Number(opt('scale', 1));
-const out = path.resolve(storyDir, opt('out', video ? 'video' : 'frames'));
+const video = !!opt('video', false), only = opt('only', null), hold = Number(opt('hold', 7)), scale = Number(opt('scale', 1)), lang = String(opt('lang', 'vi'));
+const out = path.resolve(storyDir, opt('out', (video ? 'video' : 'frames') + (lang !== 'vi' ? '-' + lang : '')));
 fs.mkdirSync(out, { recursive: true });
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json; charset=utf-8',
@@ -45,7 +46,7 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const rel = path.relative(ROOT, storyFile).split(path.sep).join('/');
-  const url = `http://127.0.0.1:${server.address().port}/player.html?story=${encodeURIComponent(rel)}`;
+  const url = `http://127.0.0.1:${server.address().port}/player.html?story=${encodeURIComponent(rel)}&lang=${encodeURIComponent(lang)}`;
   const browser = await chromium.launch();
   const errs = [];
   const watch = page => { page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text()); }); };
@@ -54,7 +55,7 @@ const server = http.createServer((req, res) => {
     await page.goto(url + '&static=1');
     await page.waitForFunction(() => window.MS && window.MS.count);
     const scenes = await page.evaluate(() => MS.scenes());
-    let md = '# Lời dẫn\n\n';
+    let md = (lang === 'vi' ? '# Lời dẫn\n\n' : '# Narration\n\n');
     for (let i = 0; i < scenes.length; i++) {
       if (only && Number(only) !== i + 1) continue;
       await page.evaluate(i => MS.show(i, false), i);

@@ -54,6 +54,8 @@ Studio tự lưu nháp trong trình duyệt. Nếu lỡ đóng tab, lần sau m�
 | Sông, suối thật cho cảnh cận | Phóng gần rồi bấm **🌊 Sông thật (OSM)** |
 | Ẩn hồ chứa hiện đại | **🚫 Ẩn hồ hiện đại**, rồi nhấp vào hồ |
 | Đối chiếu ranh giới lịch sử | Ô **Tham khảo ranh giới** trên thanh công cụ: chọn năm, rê chuột để xem tên vùng |
+| Sửa chữ tiếng Anh | Ô ngôn ngữ trên thanh tiêu đề → **English**; ô chữ hiện bản tiếng Việt bên dưới để đối chiếu |
+| Cờ quốc gia hiện đại | Tab **Phe** → Kiểu cờ "🏳 Cờ quốc gia hiện đại" → chọn nước |
 | Hoàn tác, làm lại | Ctrl+Z, Ctrl+Y |
 | Xoá đối tượng | Delete |
 | Chuyển cảnh | PageUp, PageDown |
@@ -86,6 +88,9 @@ npm i playwright && npx playwright install chromium
 node tools/render.js stories/great-northern-war
 ```
 ```bash
+node tools/render.js stories/great-northern-war --lang en
+```
+```bash
 node tools/render.js stories/great-northern-war --video --hold 7 --jobs 4
 ```
 Video được dựng **từng khung hình một** theo đồng hồ ảo, 60 khung/giây: dù máy chậm, chuyển động vẫn mượt tuyệt đối và không rớt khung. `--jobs` là số trình duyệt chạy song song. `--scenes 3-6` để xuất thử vài cảnh. Kèm theo là `video/timeline.md`: mốc thời gian bắt đầu từng cảnh cùng lời dẫn, để khớp giọng đọc khi dựng.
@@ -95,6 +100,7 @@ Video được dựng **từng khung hình một** theo đồng hồ ảo, 60 kh
 - **Biên giới, bờ biển, sông, hồ**: [Natural Earth](https://www.naturalearthdata.com/) 1:50m và 1:10m, public domain, không bắt buộc ghi nguồn. Biên giới lấy qua gói `world-atlas` (ISC, xem `engine/lib/WORLD-ATLAS-LICENSE.txt`). Đã loại bỏ các hồ chứa nhân tạo.
 - **Sông chi tiết nhập bằng nút 🌊 trong Studio**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, giấy phép ODbL. Câu chuyện nào dùng dữ liệu này thì khi đăng video phải ghi "© OpenStreetMap contributors" trong phần mô tả.
 - **Lớp tham khảo ranh giới lịch sử trong Studio**: [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). Chỉ được tải về để xem đối chiếu, **không lưu** vào repo hay story.
+- **Cờ quốc gia**: [flag-icons](https://github.com/lipis/flag-icons), giấy phép MIT (`engine/flags/LICENSE-flag-icons.txt`).
 - **Font**: Be Vietnam Pro, SIL Open Font License (`engine/fonts/OFL-LICENSE.txt`).
 - **Thư viện**: d3, topojson-client (ISC).
 - **Chân dung**: xem `stories/<tên>/images/CREDITS.md` của từng câu chuyện.

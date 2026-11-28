@@ -54,6 +54,10 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 - `skill/map-storytelling/` là bản skill độc lập, có copy riêng của engine. Khi sửa `engine/`, chạy `tools/build-skill.sh` để đồng bộ.
 
 ## Lưu ý
+- **Song ngữ:** mọi câu chuyện viết cả tiếng Việt và tiếng Anh (`{"vi":…, "en":…}` cho tên, nhãn, tiêu đề, lời dẫn). Bản tiếng Anh xuất bằng `--lang en`.
+- **Cờ:** dùng cờ quốc gia hiện đại (`{"type":"country","code":"vn"}`) cho dễ nhận biết.
+  - Chính thể không có quốc gia kế tục rõ ràng (vd Chiêm Thành) thì dùng biểu tượng riêng (`letter`) và nói rõ với người dùng.
+  - Ví dụ cách chọn: Đại Việt → cờ Việt Nam; nhà Nguyên/Mông Cổ → cờ Mông Cổ (có thể đổi sang cờ Trung Quốc nếu người dùng muốn).
 - Lãnh thổ = `countries` (tên Natural Earth bằng tiếng Anh) + `add` − `remove`. Đa giác có thể là mảng toạ độ, hoặc tên một vùng trong `shapes` để dùng chung giữa nhiều lãnh thổ.
 - Trình bày trung lập; không bịa chi tiết để hình đẹp hơn.
 - Ghi nguồn dữ liệu khi đăng video: Cliopatria, Seshat Global History Databank (CC BY 4.0); Natural Earth; credit chân dung; "© OpenStreetMap contributors" nếu câu chuyện có sông nhập từ OSM.

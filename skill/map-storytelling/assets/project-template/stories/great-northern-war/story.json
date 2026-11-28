@@ -1,36 +1,39 @@
 {
-  "title": "Đại chiến Bắc Âu 1700–1721",
+  "title": {"vi":"Đại chiến Bắc Âu 1700–1721","en":"The Great Northern War 1700–1721"},
   "holdSeconds": 8,
   "credits": [
-    "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)",
-    "Bản đồ nền: Natural Earth"
+    {
+      "vi": "Ranh giới lịch sử: Cliopatria, Seshat Global History Databank (CC BY 4.0)",
+      "en": "Historical borders: Cliopatria, Seshat Global History Databank (CC BY 4.0)"
+    },
+    {"vi":"Bản đồ nền: Natural Earth","en":"Base map: Natural Earth"}
   ],
   "factions": {
     "sweden": {
-      "name": "Thụy Điển",
+      "name": {"vi":"Thụy Điển","en":"Sweden"},
       "color": "#2f6bc8",
-      "flag": {"type":"nordic","bg":"#1f5fae","cross":"#f6c300"}
+      "flag": {"type":"country","code":"se"}
     },
     "russia": {
-      "name": "Nga",
+      "name": {"vi":"Nga","en":"Russia"},
       "color": "#d6423a",
-      "flag": {"type":"saltire","bg":"#ffffff","cross":"#1d3f9a"}
+      "flag": {"type":"country","code":"ru"}
     },
     "denmark": {
-      "name": "Đan Mạch–Na Uy",
+      "name": {"vi":"Đan Mạch–Na Uy","en":"Denmark–Norway"},
       "color": "#e3932f",
-      "flag": {"type":"nordic","bg":"#c8102e","cross":"#ffffff"}
+      "flag": {"type":"country","code":"dk"}
     },
     "poland": {
-      "name": "Ba Lan–Sachsen",
+      "name": {"vi":"Ba Lan–Sachsen","en":"Poland–Saxony"},
       "color": "#9a5cc6",
-      "flag": {"type":"stripes-h","colors":["#ffffff","#d4213d"]}
+      "flag": {"type":"country","code":"pl"}
     }
   },
   "territories": {
     "russia1700": {
       "faction": "russia",
-      "label": "Nga Sa hoàng",
+      "label": {"vi":"Nga Sa hoàng","en":"Tsardom of Russia"},
       "labelAt": [45,60.5],
       "labelSize": 72,
       "add": ["CLIO:Tsardom of Russia@1700"],
@@ -38,7 +41,7 @@
     },
     "sweden1700": {
       "faction": "sweden",
-      "label": "Đế quốc Thụy Điển",
+      "label": {"vi":"Đế quốc Thụy Điển","en":"Swedish Empire"},
       "labelAt": [17,65.2],
       "labelSize": 50,
       "add": ["CLIO:Swedish Empire@1700"],
@@ -46,7 +49,7 @@
     },
     "denmark1700": {
       "faction": "denmark",
-      "label": "Đan Mạch–Na Uy",
+      "label": {"vi":"Đan Mạch–Na Uy","en":"Denmark–Norway"},
       "labelAt": [8.5,61.2],
       "labelSize": 40,
       "add": ["CLIO:Denmark-Norway@1700"],
@@ -54,7 +57,7 @@
     },
     "poland1700": {
       "faction": "poland",
-      "label": "Ba Lan–Litva",
+      "label": {"vi":"Ba Lan–Litva","en":"Poland–Lithuania"},
       "labelAt": [25.5,53.2],
       "labelSize": 44,
       "add": ["CLIO:Polish-Lithuanian Commonwealth@1700"],
@@ -62,7 +65,7 @@
     },
     "russia1709": {
       "faction": "russia",
-      "label": "Nga Sa hoàng",
+      "label": {"vi":"Nga Sa hoàng","en":"Tsardom of Russia"},
       "add": ["CLIO:Tsardom of Russia@1709"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0",
       "labelAt": [45,60.5],
@@ -70,7 +73,7 @@
     },
     "sweden1709": {
       "faction": "sweden",
-      "label": "Đế quốc Thụy Điển",
+      "label": {"vi":"Đế quốc Thụy Điển","en":"Swedish Empire"},
       "add": ["CLIO:Swedish Empire@1709"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0",
       "labelAt": [17,65.2],
@@ -78,7 +81,7 @@
     },
     "poland1709": {
       "faction": "poland",
-      "label": "Ba Lan–Litva",
+      "label": {"vi":"Ba Lan–Litva","en":"Poland–Lithuania"},
       "add": ["CLIO:Polish-Lithuanian Commonwealth@1709"],
       "source": "Cliopatria (Seshat Global History Databank), CC BY 4.0",
       "labelAt": [25.5,53.2],
@@ -86,7 +89,7 @@
     },
     "russia1721": {
       "faction": "russia",
-      "label": "Đế quốc Nga",
+      "label": {"vi":"Đế quốc Nga","en":"Russian Empire"},
       "labelAt": [45,60.5],
       "labelSize": 72,
       "add": ["CLIO:Russian Empire@1721"],
@@ -94,7 +97,7 @@
     },
     "sweden1721": {
       "faction": "sweden",
-      "label": "Thụy Điển",
+      "label": {"vi":"Thụy Điển","en":"Sweden"},
       "labelAt": [16,63.5],
       "labelSize": 52,
       "add": ["CLIO:Kingdom of Sweden@1721"],
@@ -103,14 +106,14 @@
   },
   "people": {
     "charles12": {
-      "name": "Charles XII",
+      "name": {"vi":"Charles XII","en":"Charles XII"},
       "years": "1697 – 1718",
       "faction": "sweden",
       "image": "images/charles12.jpg",
       "credit": "David von Krafft – Public domain"
     },
     "peter1": {
-      "name": "Pyotr Đại đế",
+      "name": {"vi":"Pyotr Đại đế","en":"Peter the Great"},
       "years": "1682 – 1725",
       "faction": "russia",
       "image": "images/peter1.jpg",
@@ -364,10 +367,13 @@
       "bbox": [4,48,52,70],
       "territories": ["russia1700","sweden1700"],
       "places": [
-        {"name":"Stockholm","at":[18.07,59.33],"type":"capital"},
-        {"name":"Moskva","at":[37.62,55.75],"type":"capital"}
+        {"name":{"vi":"Stockholm","en":"Stockholm"},"at":[18.07,59.33],"type":"capital"},
+        {"name":{"vi":"Moskva","en":"Moscow"},"at":[37.62,55.75],"type":"capital"}
       ],
-      "narration": "Năm 1700, Thụy Điển là cường quốc số một Bắc Âu: biển Baltic gần như là 'hồ nước' của họ. Nước Nga của Pyotr rộng lớn nhưng không có cửa ra biển Baltic — con đường thương mại với châu Âu."
+      "narration": {
+        "vi": "Năm 1700, Thụy Điển là cường quốc số một Bắc Âu: biển Baltic gần như là 'hồ nước' của họ. Nước Nga của Pyotr rộng lớn nhưng không có cửa ra biển Baltic — con đường thương mại với châu Âu.",
+        "en": "In 1700 Sweden was the great power of northern Europe; the Baltic was almost a Swedish lake. Peter’s Russia was vast but had no outlet to the Baltic — its trade route to Europe."
+      }
     },
     {
       "id": "lien-minh",
@@ -375,15 +381,30 @@
       "bbox": [4,48,40,68],
       "territories": ["russia1700","sweden1700","denmark1700","poland1700"],
       "arrows": [
-        {"faction":"denmark","path":[[10.5,55.8],[10,54.9],[10.1,54.35]],"label":"Đan Mạch"},
-        {"faction":"poland","path":[[22,54.8],[23.5,56],[24,56.85]],"label":"Sachsen"},
-        {"faction":"russia","path":[[34.5,57],[31.5,58.4],[28.4,59.3]],"label":"Nga"}
+        {
+          "faction": "denmark",
+          "path": [[10.5,55.8],[10,54.9],[10.1,54.35]],
+          "label": {"vi":"Đan Mạch","en":"Denmark"}
+        },
+        {
+          "faction": "poland",
+          "path": [[22,54.8],[23.5,56],[24,56.85]],
+          "label": {"vi":"Sachsen","en":"Saxony"}
+        },
+        {
+          "faction": "russia",
+          "path": [[34.5,57],[31.5,58.4],[28.4,59.3]],
+          "label": {"vi":"Nga","en":"Russia"}
+        }
       ],
       "places": [
-        {"name":"Riga","at":[24.11,56.95],"type":"fort","anchor":"left"},
-        {"name":"Narva","at":[28.19,59.38],"type":"fort","anchor":"top"}
+        {"name":{"vi":"Riga","en":"Riga"},"at":[24.11,56.95],"type":"fort","anchor":"left"},
+        {"name":{"vi":"Narva","en":"Narva"},"at":[28.19,59.38],"type":"fort","anchor":"top"}
       ],
-      "narration": "Thấy vua Thụy Điển mới 18 tuổi, Đan Mạch, Sachsen–Ba Lan và Nga lập liên minh và tấn công cùng lúc từ ba hướng."
+      "narration": {
+        "vi": "Thấy vua Thụy Điển mới 18 tuổi, Đan Mạch, Sachsen–Ba Lan và Nga lập liên minh và tấn công cùng lúc từ ba hướng.",
+        "en": "Seeing that the Swedish king was only eighteen, Denmark, Saxony–Poland and Russia formed an alliance and attacked from three directions at once."
+      }
     },
     {
       "id": "narva-hanh-quan",
@@ -392,11 +413,18 @@
       "bbox": [24.2,58,29.6,60],
       "territories": ["russia1700","sweden1700"],
       "places": [
-        {"name":"Narva","at":[28.19,59.38],"type":"fort","anchor":"right"},
-        {"name":"Pärnu","at":[24.5,58.38],"type":"city","anchor":"bottom"}
+        {"name":{"vi":"Narva","en":"Narva"},"at":[28.19,59.38],"type":"fort","anchor":"right"},
+        {"name":{"vi":"Pärnu","en":"Pärnu"},"at":[24.5,58.38],"type":"city","anchor":"bottom"}
       ],
       "armies": [
-        {"faction":"sweden","at":[27,59.33],"n":3,"formation":"line","angle":0,"label":"10 000"}
+        {
+          "faction": "sweden",
+          "at": [27,59.33],
+          "n": 3,
+          "formation": "line",
+          "angle": 0,
+          "label": {"vi":"10 000","en":"10 000"}
+        }
       ],
       "arrows": [
         {"faction":"sweden","path":[[24.6,58.45],[25.1,59],[26.2,59.3],[26.8,59.33]]}
@@ -404,19 +432,22 @@
       "people": [
         {"id":"charles12","at":[26.3,58.75],"card":true}
       ],
-      "narration": "Tháng 11/1700, Charles XII đổ bộ ở Pärnu rồi hành quân thần tốc khoảng 250 km về phía đông với chừng 10.000 quân để giải vây Narva."
+      "narration": {
+        "vi": "Tháng 11/1700, Charles XII đổ bộ ở Pärnu rồi hành quân thần tốc khoảng 250 km về phía đông với chừng 10.000 quân để giải vây Narva.",
+        "en": "In November 1700 Charles XII landed at Pärnu and marched about 250 km east with some 10,000 men to relieve Narva."
+      }
     },
     {
       "id": "tran-narva",
       "year": "1700",
-      "heading": "Trận Narva",
+      "heading": {"vi":"Trận Narva","en":"Battle of Narva"},
       "scaleBar": true,
       "bbox": [28.02,59.33,28.3,59.42],
       "territories": ["russia1700","sweden1700"],
       "terrain": [
         {
           "type": "river",
-          "label": "Sông Narva",
+          "label": {"vi":"Sông Narva","en":"Narva River"},
           "labelPos": 0.25,
           "path": [[28.1,59.28],[28.16,59.33],[28.2,59.365],[28.205,59.38],[28.17,59.41],[28.1,59.44]]
         },
@@ -427,8 +458,13 @@
         }
       ],
       "places": [
-        {"name":"Narva","at":[28.198,59.378],"type":"fort","anchor":"right"},
-        {"name":"Ivangorod","at":[28.214,59.369],"type":"fort","anchor":"bottom"}
+        {"name":{"vi":"Narva","en":"Narva"},"at":[28.198,59.378],"type":"fort","anchor":"right"},
+        {
+          "name": {"vi":"Ivangorod","en":"Ivangorod"},
+          "at": [28.214,59.369],
+          "type": "fort",
+          "anchor": "bottom"
+        }
       ],
       "armies": [
         {
@@ -437,7 +473,7 @@
           "n": 5,
           "formation": "arc",
           "angle": 180,
-          "label": "~35 000",
+          "label": {"vi":"~35 000","en":"~35 000"},
           "labelAt": "below",
           "size": 24
         },
@@ -447,7 +483,7 @@
           "n": 3,
           "formation": "line",
           "angle": 90,
-          "label": "~10 500",
+          "label": {"vi":"~10 500","en":"~10 500"},
           "size": 24
         }
       ],
@@ -455,20 +491,23 @@
         {
           "faction": "sweden",
           "path": [[28.075,59.385],[28.1,59.388],[28.125,59.385]],
-          "label": "Cánh bắc",
+          "label": {"vi":"Cánh bắc","en":"North column"},
           "labelPos": 0.2
         },
         {
           "faction": "sweden",
           "path": [[28.075,59.358],[28.1,59.355],[28.128,59.36]],
-          "label": "Cánh nam",
+          "label": {"vi":"Cánh nam","en":"South column"},
           "labelPos": 0.2
         }
       ],
       "people": [
         {"id":"charles12","at":[28.045,59.395]}
       ],
-      "narration": "30/11/1700: quân Nga đóng trong chiến luỹ dài hình vòng cung bao lấy Narva ở bờ tây sông. Lợi dụng bão tuyết thổi thẳng vào mặt quân Nga, quân Thụy Điển chia hai mũi đánh vào giữa chiến tuyến và chọc thủng nó."
+      "narration": {
+        "vi": "30/11/1700: quân Nga đóng trong chiến luỹ dài hình vòng cung bao lấy Narva ở bờ tây sông. Lợi dụng bão tuyết thổi thẳng vào mặt quân Nga, quân Thụy Điển chia hai mũi đánh vào giữa chiến tuyến và chọc thủng nó.",
+        "en": "30 November 1700: the Russians held a long arc of earthworks around Narva on the west bank. Using a blizzard blowing into the Russians’ faces, the Swedes attacked in two columns and broke through the centre of the line."
+      }
     },
     {
       "id": "narva-thang-loi",
@@ -478,14 +517,17 @@
           "faction": "russia",
           "style": "dashed",
           "path": [[28.15,59.395],[28.18,59.4],[28.2,59.395]],
-          "label": "Tháo chạy qua cầu",
+          "label": {"vi":"Tháo chạy qua cầu","en":"Flight over the bridge"},
           "labelPos": 0.3
         }
       ],
       "battles": [
         {"at":[28.13,59.372]}
       ],
-      "narration": "Chiến tuyến Nga bị cắt đôi. Quân Nga chen nhau chạy qua cây cầu phao bắc qua sông Narva, cầu sập. Thụy Điển thắng lớn dù quân số ít hơn ba lần."
+      "narration": {
+        "vi": "Chiến tuyến Nga bị cắt đôi. Quân Nga chen nhau chạy qua cây cầu phao bắc qua sông Narva, cầu sập. Thụy Điển thắng lớn dù quân số ít hơn ba lần.",
+        "en": "The Russian line was cut in two. Fleeing troops crowded onto the pontoon bridge over the Narva, which collapsed. Sweden won a crushing victory despite being outnumbered more than three to one."
+      }
     },
     {
       "id": "poltava",
@@ -496,14 +538,19 @@
         {
           "faction": "sweden",
           "path": [[21,52.2],[23.8,53.7],[27.6,53.9],[30.3,53.9],[31.6,52.4],[32.9,51],[33.4,50.25]],
-          "label": "Charles XII · 1708",
+          "label": {"vi":"Charles XII · 1708","en":"Charles XII · 1708"},
           "labelPos": 0.5
         },
         {"faction":"russia","path":[[37.6,55.6],[37,52.5],[36.6,51],[36.2,50.3]],"style":"dashed"}
       ],
       "places": [
-        {"name":"Moskva","at":[37.62,55.75],"type":"capital"},
-        {"name":"Poltava","at":[34.55,49.59],"type":"fort","anchor":"bottom"}
+        {"name":{"vi":"Moskva","en":"Moscow"},"at":[37.62,55.75],"type":"capital"},
+        {
+          "name": {"vi":"Poltava","en":"Poltava"},
+          "at": [34.55,49.59],
+          "type": "fort",
+          "anchor": "bottom"
+        }
       ],
       "battles": [
         {"at":[34.55,49.75]}
@@ -512,18 +559,21 @@
       "people": [
         {"id":"peter1","at":[39.2,53],"card":true}
       ],
-      "narration": "Charles XII định đánh thẳng vào Moskva, nhưng mùa đông khắc nghiệt và chiến thuật tiêu thổ của Pyotr buộc ông rẽ xuống Ukraina. Tại Poltava năm 1709, quân Thụy Điển kiệt quệ bị đánh tan."
+      "narration": {
+        "vi": "Charles XII định đánh thẳng vào Moskva, nhưng mùa đông khắc nghiệt và chiến thuật tiêu thổ của Pyotr buộc ông rẽ xuống Ukraina. Tại Poltava năm 1709, quân Thụy Điển kiệt quệ bị đánh tan.",
+        "en": "Charles XII planned to strike at Moscow, but a harsh winter and Peter’s scorched-earth tactics forced him south into Ukraine. At Poltava in 1709 his exhausted army was destroyed."
+      }
     },
     {
       "id": "tran-poltava",
       "year": "1709",
-      "heading": "Trận Poltava",
+      "heading": {"vi":"Trận Poltava","en":"Battle of Poltava"},
       "bbox": [34.38,49.53,34.76,49.72],
       "territories": ["russia1709"],
       "terrain": [
         {
           "type": "river",
-          "label": "Sông Vorskla",
+          "label": {"vi":"Sông Vorskla","en":"Vorskla River"},
           "labelPos": 0.3,
           "path": [[34.74,49.84],[34.66,49.72],[34.62,49.64],[34.6,49.58],[34.63,49.52],[34.56,49.45]]
         },
@@ -539,7 +589,12 @@
         }
       ],
       "places": [
-        {"name":"Poltava","at":[34.555,49.59],"type":"fort","anchor":"bottom"}
+        {
+          "name": {"vi":"Poltava","en":"Poltava"},
+          "at": [34.555,49.59],
+          "type": "fort",
+          "anchor": "bottom"
+        }
       ],
       "armies": [
         {
@@ -548,7 +603,7 @@
           "n": 5,
           "formation": "line",
           "angle": 0,
-          "label": "~42 000"
+          "label": {"vi":"~42 000","en":"~42 000"}
         },
         {
           "faction": "sweden",
@@ -556,7 +611,7 @@
           "n": 3,
           "formation": "line",
           "angle": -25,
-          "label": "~16 000",
+          "label": {"vi":"~16 000","en":"~16 000"},
           "labelAt": "below"
         }
       ],
@@ -564,14 +619,17 @@
         {
           "faction": "sweden",
           "path": [[34.465,49.585],[34.5,49.61],[34.548,49.646]],
-          "label": "Tấn công",
+          "label": {"vi":"Tấn công","en":"Assault"},
           "labelPos": 0.35
         }
       ],
       "people": [
         {"id":"charles12","at":[34.395,49.6]}
       ],
-      "narration": "Rạng sáng 8/7/1709: Charles XII bị thương ở chân, chỉ huy trên cáng. Bộ binh Thụy Điển lao qua hệ thống đồn luỹ của Nga để đánh vào doanh trại chính.",
+      "narration": {
+        "vi": "Rạng sáng 8/7/1709: Charles XII bị thương ở chân, chỉ huy trên cáng. Bộ binh Thụy Điển lao qua hệ thống đồn luỹ của Nga để đánh vào doanh trại chính.",
+        "en": "Dawn, 8 July 1709: Charles XII, wounded in the foot, commanded from a litter. Swedish infantry charged through the line of Russian redoubts towards the main camp."
+      },
       "scaleBar": true
     },
     {
@@ -581,14 +639,17 @@
         {
           "faction": "russia",
           "path": [[34.625,49.652],[34.6,49.615],[34.505,49.583]],
-          "label": "Phản công",
+          "label": {"vi":"Phản công","en":"Counter-attack"},
           "labelPos": 0.55
         }
       ],
       "battles": [
         {"at":[34.56,49.645]}
       ],
-      "narration": "Bị pháo binh từ các đồn luỹ bắn chặn, quân Thụy Điển tan vỡ đội hình. Quân Nga đông gấp gần ba lần phản công và đánh tan đội quân từng bất khả chiến bại."
+      "narration": {
+        "vi": "Bị pháo binh từ các đồn luỹ bắn chặn, quân Thụy Điển tan vỡ đội hình. Quân Nga đông gấp gần ba lần phản công và đánh tan đội quân từng bất khả chiến bại.",
+        "en": "Raked by artillery from the redoubts, the Swedish lines broke apart. The Russians, nearly three times as numerous, counter-attacked and destroyed the once-invincible army."
+      }
     },
     {
       "id": "nystad",
@@ -596,10 +657,18 @@
       "bbox": [8,52,48,70],
       "territories": ["russia1721","sweden1721"],
       "places": [
-        {"name":"St. Petersburg","at":[30.31,59.94],"type":"capital","anchor":"right"},
-        {"name":"Nystad","at":[21.41,60.8],"type":"city","anchor":"left"}
+        {
+          "name": {"vi":"St. Petersburg","en":"St Petersburg"},
+          "at": [30.31,59.94],
+          "type": "capital",
+          "anchor": "right"
+        },
+        {"name":{"vi":"Nystad","en":"Nystad"},"at":[21.41,60.8],"type":"city","anchor":"left"}
       ],
-      "narration": "Hoà ước Nystad 1721: Nga nhận Livonia, Estonia, Ingria và một phần Karelia. Nga trở thành đế quốc và cường quốc châu Âu; thời kỳ hoàng kim của Thụy Điển khép lại."
+      "narration": {
+        "vi": "Hoà ước Nystad 1721: Nga nhận Livonia, Estonia, Ingria và một phần Karelia. Nga trở thành đế quốc và cường quốc châu Âu; thời kỳ hoàng kim của Thụy Điển khép lại.",
+        "en": "The Treaty of Nystad (1721): Russia gained Livonia, Estonia, Ingria and part of Karelia. Russia became an empire and a European great power; Sweden’s age of greatness was over."
+      }
     }
   ]
 }

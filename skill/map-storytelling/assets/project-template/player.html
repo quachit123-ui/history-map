@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
   const story=await (await fetch(storyUrl,{cache:'no-store'})).json();
   await document.fonts.load("italic 800 40px 'Be Vietnam Pro'"); await document.fonts.load("800 40px 'Be Vietnam Pro'");
   const stage=document.getElementById('stage');
-  const eng=MapEngine.create(stage,{story,base,static:STATIC});
+  const eng=MapEngine.create(stage,{story,base,static:STATIC,lang:q.get('lang')||'vi'});
   const fit=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;};
   addEventListener('resize',fit); fit();
   let timer=null; const stop=()=>{clearInterval(timer);timer=null;};
@@ -41,7 +41,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
   }
   window.__eng=eng;
   window.MS={show:(i,a)=>eng.show(i,a),whenReady:eng.whenReady,count:eng.count,play,prepare:eng.prepare,animEnd:eng.animEnd,
-    scenes:()=>story.scenes.map(s=>({id:s.id,year:eng.resolveScene(s).year,narration:s.narration||''})),countryNames:eng.countryNames};
+    scenes:()=>story.scenes.map(s=>({id:s.id,year:eng.tx(eng.resolveScene(s).year),narration:eng.tx(s.narration)})),countryNames:eng.countryNames};
   eng.show(Math.max(0,(parseInt(location.hash.slice(1))||1)-1),false);
 })();
 </script>

@@ -11,6 +11,8 @@ description: Tạo khung hình và video bản đồ phong cách kênh lịch s�
 
 ## Phong cách (giữ nguyên trong mọi video)
 - **Phép chiếu đồng diện tích** (diện tích các nước đúng tỉ lệ thật). Sông dữ liệu tắt mặc định cho bản đồ gọn.
+- **Song ngữ Việt–Anh**: mọi chữ viết dạng `{"vi":…,"en":…}`; xuất tiếng Anh bằng `--lang en`.
+- **Cờ quốc gia hiện đại** (`{"type":"country","code":"vn"}`) cho token quân và biểu tượng lãnh thổ.
 - **Nền và lãnh thổ:** nền tối; lãnh thổ màu đậm, viền kem. **Chỉ tô màu vùng đang được nhắc tới**; phần còn lại để xám.
 - **Đạo quân:** token tròn viền kem, bên trong là cờ của phe; xếp cụm, hàng hoặc vòng cung, kèm hộp quân số.
 - **Danh nhân:** ảnh hình thoi trên bản đồ, kèm thẻ chân dung lớn bên phải (tên chữ nghiêng, năm màu vàng, credit).

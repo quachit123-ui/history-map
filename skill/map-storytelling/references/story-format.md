@@ -39,6 +39,7 @@ Màu nên đậm, bão hoà vừa phải, và các phe phải dễ phân biệt 
 Các kiểu `flag`:
 | type | tham số | ví dụ |
 |---|---|---|
+| `country` | `code` (mã ISO 2 chữ: `vn`, `mn`, `cn`, `ru`, `se`, `fr`…) | **cờ quốc gia hiện đại, nên dùng mặc định** vì người xem dễ nhận ra; danh sách mã trong `engine/flags/countries.json` |
 | `nordic` | `bg`, `cross` | Thụy Điển, Đan Mạch |
 | `cross` | `bg`, `cross` | chữ thập giữa (Anh – St George) |
 | `saltire` | `bg`, `cross` | chéo chữ X (hải quân Nga, Scotland) |
@@ -151,3 +152,14 @@ charles12: { name:"Charles XII", years:"1697 – 1718", faction:"sweden",
 - Natural Earth là dữ liệu **hiện đại**. Với câu chuyện cổ, cần kiểm tra những gì đã thay đổi: hồ chứa xây sau này (ẩn bằng `hiddenLakes`), sông đổi dòng, bờ biển và cửa sông bồi lấp. Ví dụ: cửa sông Bạch Đằng năm 1288 khác xa hiện nay. Những chỗ này phải vẽ lại bằng `terrain` dựa trên nghiên cứu, và ghi rõ là ước lượng.
 - **Phép chiếu đồng diện tích**: diện tích mọi nước đúng tỉ lệ thật ở mọi chỗ trong khung hình. Cảnh khu vực dùng Lambert Azimuthal Equal-Area đặt tâm giữa cảnh (hình dạng gần như đúng quanh tâm; ở cách tâm 30° lệch khoảng 3,5% theo mỗi chiều). Cảnh toàn cầu dùng Equal Earth. Phép trực giao cũ làm các nước ở rìa nhỏ đi tới khoảng 15%. Thước tỉ lệ đo khoảng cách thật trên mặt cầu ở giữa khung hình.
 - Studio hiển thị "1 px ≈ … m" ở thanh trạng thái, và cảnh báo khi đã phóng gần hơn độ chính xác của dữ liệu nền.
+
+## 10. Chữ song ngữ (Việt – Anh)
+Mọi trường chữ (`name`, `label`, `heading`, `narration`, `year`, `years`, `title`, `credits`, chữ của cờ `letter`) có thể là:
+- một chuỗi, nghĩa là chỉ có tiếng Việt; hoặc
+- một object song ngữ: `{"vi":"Trận Bạch Đằng","en":"Battle of Bạch Đằng"}`.
+
+Toạ độ, màu sắc và bố cục dùng chung cho cả hai ngôn ngữ, nên chỉnh vị trí một lần là cả hai bản cùng đổi.
+- **Xuất bản tiếng Anh:** `node tools/render.js stories/<tên> --lang en`, kết quả ở `frames-en/` (hoặc `video-en/` khi xuất video).
+- **Trình chiếu:** `player.html?story=…&lang=en`.
+- **Studio:** ô ngôn ngữ trên thanh tiêu đề. Mỗi ô chữ ghi vào đúng ngôn ngữ đang chọn và hiện bản ngôn ngữ kia ngay bên dưới để đối chiếu.
+- Trường nào chưa có bản tiếng Anh thì tự hiện tiếng Việt.

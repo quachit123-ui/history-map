@@ -1,12 +1,12 @@
 [
  {
   "id": "great-northern-war",
-  "title": "Đại chiến Bắc Âu 1700–1721",
+  "title": "Đại chiến Bắc Âu 1700–1721 · Great Northern War",
   "path": "stories/great-northern-war/story.json"
  },
  {
   "id": "khang-chien-nguyen-mong",
-  "title": "Kháng chiến chống Nguyên Mông 1285–1288",
+  "title": "Kháng chiến chống Nguyên Mông 1285–1288 · Trần vs Mongol Yuan",
   "path": "stories/khang-chien-nguyen-mong/story.json"
  }
 ]

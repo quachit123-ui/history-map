@@ -7,7 +7,10 @@
    ===================================================================== */
 (function(){
 const W=1920,H=1080;
-const LIB=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]*$/,'')+'lib/';
+const ENGINE_DIR=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]*$/,'');
+const LIB=ENGINE_DIR+'lib/', FLAGS=ENGINE_DIR+'flags/';
+// Chữ đa ngôn ngữ: một trường chữ có thể là chuỗi, hoặc {vi:"…", en:"…"}
+function txIn(v,lang){if(v==null)return '';if(typeof v!=='object')return String(v);return v[lang]??v.vi??v.en??Object.values(v)[0]??'';}
 function fixWinding(g){if(g.type==='Polygon')return d3.geoArea(g)>2*Math.PI?{type:'Polygon',coordinates:g.coordinates.map(r=>r.slice().reverse())}:g;
   return {type:'MultiPolygon',coordinates:g.coordinates.map(c=>fixWinding({type:'Polygon',coordinates:c}).coordinates)};}
 function close(r){const a=r.slice();const f=a[0],l=a[a.length-1];if(f[0]!==l[0]||f[1]!==l[1])a.push(f);return a;}
@@ -34,6 +37,8 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function create(container,opts){
   opts=opts||{};
   let S=opts.story||{scenes:[]};
+  let LANG=opts.lang||'vi';
+  const tx=v=>txIn(v,LANG);
   const STATIC=!!opts.static, EDIT=!!opts.editable;
   let base=opts.base||'';
   const url=p=>!p?p:(/^(https?:|data:|blob:|\/)/.test(p)?p:base+p);
@@ -144,6 +149,7 @@ function create(container,opts){
     const R=(x,y,w,hh,c)=>g.append('rect').attr('x',x).attr('y',y).attr('width',w).attr('height',hh).attr('fill',c);
     const cols=v=>Array.isArray(v)?v:String(v||'#fff,#888').split(',').map(x=>x.trim());
     switch(flag.type){
+      case 'country': R(-h,-h,s,s,'#ddd'); g.append('image').attr('href',FLAGS+String(flag.code||'').toLowerCase()+'.svg').attr('x',-h).attr('y',-h).attr('width',s).attr('height',s).attr('preserveAspectRatio','xMidYMid slice'); break;
       case 'image': {const z=flag.zoom||1;R(-h,-h,s,s,flag.bg||'#ddd'); g.append('image').attr('href',url(flag.src)).attr('x',-h*z).attr('y',-h*z).attr('width',s*z).attr('height',s*z).attr('preserveAspectRatio','xMidYMid slice'); break;}
       case 'stripes-h': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h,-h+i*s/c.length,s,s/c.length+.5,col));break;}
       case 'stripes-v': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h+i*s/c.length,-h,s/c.length+.5,s,col));break;}
@@ -153,7 +159,7 @@ function create(container,opts){
       case 'circle': R(-h,-h,s,s,flag.bg); g.append('circle').attr('r',s*.24).attr('fill',flag.fg); break;
       case 'star': R(-h,-h,s,s,flag.bg); g.append('path').attr('d',d3.symbol(d3.symbolStar,s*s*.18)()).attr('fill',flag.fg); break;
       case 'crescent': R(-h,-h,s,s,flag.bg); g.append('circle').attr('r',s*.26).attr('cx',-s*.04).attr('fill',flag.fg); g.append('circle').attr('r',s*.21).attr('cx',s*.04).attr('fill',flag.bg); break;
-      case 'letter': R(-h,-h,s,s,flag.bg); g.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.55).attr('fill',flag.fg||'#fff').text(flag.text||''); break;
+      case 'letter': R(-h,-h,s,s,flag.bg); g.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.55).attr('fill',flag.fg||'#fff').text(tx(flag.text)); break;
       default: R(-h,-h,s,s,flag.bg||'#888');
     }
   }
@@ -204,7 +210,7 @@ function create(container,opts){
       placeIcon(inner,p.type||'city');
       const off=p.type==='fort'?32:p.type==='capital'?24:18, a=p.anchor||'right';
       const pos={right:[off,0],left:[-off,0],top:[0,-off],bottom:[0,off]}[a]||[off,0];
-      if(p.name) labelBox(inner,p.name,'place-text',pos[0],pos[1],a);
+      if(p.name) labelBox(inner,tx(p.name),'place-text',pos[0],pos[1],a);
       pop(g,300+i*90,p);
     });
   }
@@ -221,7 +227,7 @@ function create(container,opts){
         if(ANIM&&!a._inherited)t.attr('opacity',0).transition().delay(500+i*200+k*90).duration(300).attr('opacity',1);});
       if(a.label){const ys=offs.map(o=>o[1]),xs=offs.map(o=>o[0]);
         const lp=a.labelAt==='below'?[d3.mean(xs),d3.max(ys)+r+14,'bottom']:[d3.mean(xs),d3.min(ys)-r-14,'top'];
-        const lg=inner.append('g');labelBox(lg,a.label,'count-text',lp[0],lp[1],lp[2]);
+        const lg=inner.append('g');labelBox(lg,tx(a.label),'count-text',lp[0],lp[1],lp[2]);
         if(ANIM&&!a._inherited)lg.attr('opacity',0).transition().delay(500+i*200+n*90).duration(350).attr('opacity',1);}
     });
   }
@@ -231,7 +237,7 @@ function create(container,opts){
       const s=(+b.size||1),pts=[];for(let k=0;k<24;k++){const a=k*Math.PI/12,r=(k%2?17:34)*s*(k%4===0?1.15:1);pts.push([Math.cos(a)*r,Math.sin(a)*r]);}
       inner.append('circle').attr('r',38*s).attr('fill','#ffb020').attr('opacity',.55).attr('filter',ref('glow'));
       inner.append('path').attr('d','M'+pts.join('L')+'Z').attr('fill',ref('boom')).attr('stroke','#5a3608').attr('stroke-width',2.5);
-      if(b.label) labelBox(inner,b.label,'place-text',0,-46*s,'top');
+      if(b.label) labelBox(inner,tx(b.label),'place-text',0,-46*s,'top');
       pop(g,900+i*150,b);
       if(ANIM&&!b._inherited) inner.select('circle').transition().delay(1400).duration(900).attr('opacity',.9).transition().duration(900).attr('opacity',.55);
     });
@@ -243,7 +249,7 @@ function create(container,opts){
       if(t.type==='river'){
         const a=g.append('path').attr('fill','none').attr('stroke','#efe3c8').attr('stroke-opacity',.55).attr('stroke-linecap','round');
         const b=g.append('path').attr('fill','none').attr('stroke','#0d1016').attr('stroke-linecap','round');
-        const w=+t.width||11, lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').attr('fill','#bcd3e6').text(t.label):null;
+        const w=+t.width||11, lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').attr('fill','#bcd3e6').text(tx(t.label)):null;
         // `path` = một đường (tự làm mượt); `paths` = nhiều đoạn chi tiết (vd nhập từ OpenStreetMap), vẽ thẳng
         terrainList.push(()=>{let d='';
           if(src.paths)d=src.paths.map(pp=>path({type:'LineString',coordinates:pp})||'').join('');
@@ -258,7 +264,7 @@ function create(container,opts){
         const fill=t.type==='forest'?ref('trees'):t.type==='marsh'?ref('marsh'):(t.color||'#ffffff');
         const a=g.append('path').attr('fill',fill).attr('fill-opacity',t.type==='zone'?(t.opacity??.25):.9).attr('stroke',t.type==='zone'?(t.color||'#fff'):'#0d1016')
           .attr('stroke-width',t.type==='zone'?3:2).attr('stroke-dasharray',t.type==='zone'?'10 7':null).attr('stroke-opacity',.7);
-        const lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').text(t.label):null;
+        const lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').text(tx(t.label)):null;
         terrainList.push(()=>{const ar=src.area||[];if(ar.length<3)return;a.attr('d',path(smallPoly(ar)));if(lbl){const c=proj(d3.geoCentroid(smallPoly(ar)));if(c)lbl.attr('x',c[0]).attr('y',c[1]);}});
       }
     });
@@ -269,7 +275,7 @@ function create(container,opts){
       const under=g.append('path').attr('fill','none').attr('stroke','#07090c').attr('stroke-opacity',.85).attr('stroke-width',w+8).attr('stroke-linecap','round').attr('stroke-linejoin','round');
       const body=g.append('path').attr('fill','none').attr('stroke',col).attr('stroke-width',w).attr('stroke-linecap','round').attr('stroke-linejoin','round');
       const head=g.append('path').attr('fill',col).attr('stroke','#07090c').attr('stroke-width',4).attr('stroke-linejoin','round');
-      const lbl=a.label?g.append('text').attr('class','arrow-label').text(a.label):null;
+      const lbl=a.label?g.append('text').attr('class','arrow-label').text(tx(a.label)):null;
       const anim=ANIM&&!a._inherited;
       const obj={drawn:!anim,update(){
         const P=src.path||[];const pts=P.map(p=>visible(p)?proj(p):null); if(pts.length<2||pts.some(p=>!p)){g.style('display','none');return;} g.style('display',null);
@@ -301,7 +307,7 @@ function create(container,opts){
   function buildPeople(list){
     let card=null;
     (list||[]).forEach((p,i)=>{
-      const P=PEOPLE()[p.id]||{name:p.id}; if(p.card&&!card)card=P;
+      const P0=PEOPLE()[p.id]||{name:p.id}, P={...P0,name:tx(P0.name),years:tx(P0.years),credit:tx(P0.credit)}; if(p.card&&!card)card=P;
       if(!p.at)return;
       const g=tag(place(gPeople.append('g'),p.at,'at',p),'people:'+i,p); const inner=g.append('g').attr('class','popper');
       const s=+p.size||118, h=s/2, cid=nid('pc');
@@ -309,7 +315,7 @@ function create(container,opts){
       inner.append('rect').attr('x',-h-7).attr('y',-h-7).attr('width',s+14).attr('height',s+14).attr('transform','rotate(45)').attr('fill','#f4ede2').attr('filter',ref('shadow'));
       const c=inner.append('g').attr('clip-path',`url(#${cid})`);
       c.append('rect').attr('x',-s).attr('y',-s).attr('width',s*2).attr('height',s*2).attr('fill',colorOf(P.faction));
-      c.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.42).attr('fill','#fffc').text(initials(P.name));
+      c.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.42).attr('fill','#fffc').text(initials(tx(P.name)));
       if(P.image) c.append('image').attr('href',url(P.image)).attr('x',-s*.72).attr('y',-s*.72).attr('width',s*1.44).attr('height',s*1.44).attr('preserveAspectRatio','xMidYMin slice')
         .on('error',function(){d3.select(this).remove();});
       pop(g,700+i*150,p);
@@ -331,7 +337,7 @@ function create(container,opts){
       const t=T()[tid]; if(!t||!t.label||!t.labelAt)return;
       const g=tag(place(gTerrLabels.append('g'),t.labelAt,'terr',t),'terr:'+tid,t,{kind:'terrLabel',tid}); const inner=g.append('g').attr('class','popper').attr('filter',ref('tshadow'));
       const fs=+t.labelSize||64;
-      inner.append('text').attr('class','terr-label').attr('font-size',fs).text(t.label);
+      inner.append('text').attr('class','terr-label').attr('font-size',fs).text(tx(t.label));
       const fl=F()[t.faction]&&F()[t.faction].flag;
       if(t.emblem!==false&&fl){
         const e=inner.append('g').attr('transform',`translate(0,${-fs*1.35})`), s=fs*.95, cid=nid('ec');
@@ -437,7 +443,7 @@ function create(container,opts){
     if(!(opt&&opt.skipTerritories))drawTerritories(sc.territories,ANIM);
     buildTerrLabels((sc.territories||[]).filter(t=>!(sc.hideLabels||[]).includes(t)));
     buildTerrain(sc.terrain); buildPlaces(sc.places); buildArrows(sc.arrows); buildBattles(sc.battles); buildArmies(sc.armies); buildPeople(sc.people);
-    if(!(opt&&opt.skipText)){elYear.textContent=sc.year||''; elHeading.textContent=sc.heading||'';}
+    if(!(opt&&opt.skipText)){elYear.textContent=tx(sc.year); elHeading.textContent=tx(sc.heading);}
     // edit mode: a transparent hit area so the gaps between tokens/labels are still grabbable
     if(EDIT) svgO.selectAll('[data-ref]').each(function(){const k=this.getAttribute('data-ref');if(/^(arrows|terrain):/.test(k))return;
       const bb=this.getBBox();d3.select(this).insert('rect',':first-child').attr('x',bb.x-6).attr('y',bb.y-6).attr('width',bb.width+12).attr('height',bb.height+12).attr('fill','transparent');});
@@ -490,7 +496,7 @@ function create(container,opts){
     if(!moving){
       // cùng khung nhìn (vd bước tiếp của một trận): chỉ thêm phần mới
       build(sc,true,{skipText:true}); setCam(target); redraw(); arrowsList.forEach(a=>a.start?a.start():(a.drawn=true,a.update()));
-      animateYear(prevYear,sc.year,700); headingTo(sc.heading,true);
+      animateYear(tx(prevYear),tx(sc.year),700); headingTo(tx(sc.heading),true);
       animEnd=now()+overlaysDuration(sc); return;
     }
     ghostOut();
@@ -505,7 +511,7 @@ function create(container,opts){
     const zi=d3.interpolateZoom([from.lon,from.lat,wdeg(from)],[from.lon+dl,target.lat,wdeg(target)]);
     const dur=Math.round(Math.max(1400,Math.min(3200,zi.duration*0.9)));
     lodLock=(needs10(from)||needs10(target))&&DATA[10]?10:null;
-    animateYear(prevYear,sc.year,dur); headingTo(sc.heading,true);
+    animateYear(tx(prevYear),tx(sc.year),dur); headingTo(tx(sc.heading),true);
     relief.interrupt().transition().duration(dur*0.4).attr('opacity',.25).transition().delay(dur*0.2).duration(dur*0.4).attr('opacity',.85);
     svg.transition('cam').duration(dur).ease(d3.easeCubicInOut).tween('cam',()=>t=>{
       let c;
@@ -523,6 +529,18 @@ function create(container,opts){
   async function prepare(i){
     const sc=resolveScene(S.scenes[Math.max(0,Math.min(S.scenes.length-1,i))]);
     await ensureWater50(); if(needs10(cameraFor(sc)))await ensure10();
+    await preloadImages();
+  }
+  // tải trước cờ + chân dung để khung hình đầu tiên đã có ảnh
+  let preloaded=null;
+  function preloadImages(){
+    if(preloaded)return preloaded;
+    const urls=new Set();
+    const addFlag=f=>{if(!f)return;if(f.type==='country')urls.add(FLAGS+String(f.code||'').toLowerCase()+'.svg');if(f.type==='image'&&f.src)urls.add(url(f.src));};
+    Object.values(F()).forEach(f=>addFlag(f.flag));
+    S.scenes.forEach(sc=>(sc.armies||[]).forEach(a=>addFlag(a.flag)));
+    Object.values(PEOPLE()).forEach(p=>{if(p.image)urls.add(url(p.image));});
+    return preloaded=Promise.all([...urls].map(u=>new Promise(r=>{const im=new Image();im.onload=im.onerror=()=>r();im.src=u;})));
   }
   // Rebuild the current scene after edits, keeping the camera where it is.
   function refresh(opt){
@@ -542,7 +560,8 @@ function create(container,opts){
     W,H,svg,svgOver:svgO,editLayer:gEdit,container,
     show, refresh, redraw, whenReady, resolveScene, prepare, animEnd:()=>animEnd,
     reposition:positionAll,
-    setStory(s,b){S=s;if(b!==undefined)base=b;geomCache={};gTerr.selectAll('*').remove();},
+    setStory(s,b){S=s;if(b!==undefined)base=b;geomCache={};preloaded=null;gTerr.selectAll('*').remove();},
+    lang:()=>LANG, setLang(l){LANG=l||'vi';}, tx, FLAGS,
     story:()=>S, index:()=>idx, scene:()=>current, count:()=>S.scenes.length,
     camera:()=>cam, setCamera(c){setCam(c);redraw();}, cameraFor, viewBBox,
     project:ll=>proj(ll), invert:xy=>proj.invert(xy), visible, geoPath:path,

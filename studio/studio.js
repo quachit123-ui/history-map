@@ -321,7 +321,7 @@ async function importOsmRivers(){
 /* ---------------- danh sách cảnh ---------------- */
 function renderScenes(){
   $('#sceneList').innerHTML=story.scenes.map((s,i)=>{const r=eng.resolveScene(s);
-    return `<div class="scene ${i===idx?'on':''}" data-i="${i}"><span class="n">${i+1}</span>${esc(s.heading||s.id)}<span class="y">${esc(r.year||'')}</span>${s.extends?`<span class="ext">↳ bước tiếp của ${esc(s.extends)}</span>`:''}</div>`;}).join('');
+    return `<div class="scene ${i===idx?'on':''}" data-i="${i}"><span class="n">${i+1}</span>${esc(txAny(s.heading)||s.id)}<span class="y">${esc(txAny(r.year))}</span>${s.extends?`<span class="ext">↳ bước tiếp của ${esc(s.extends)}</span>`:''}</div>`;}).join('');
   $('#sceneList').querySelectorAll('.scene').forEach(el=>el.onclick=()=>showScene(+el.dataset.i));
 }
 function sceneOps(){
@@ -355,6 +355,25 @@ function field(lbl,val,on,type='text',opts){
   el.addEventListener('blur',()=>{snap=false;});
 }
 function setOrDel(o,k,v){if(v===''||v===undefined||v===null)delete o[k];else o[k]=v;}
+/* ---- chữ song ngữ: trường chữ là chuỗi (chỉ tiếng Việt) hoặc {vi,en}; sửa theo ngôn ngữ đang chọn ---- */
+let LANG='vi';
+const LANG_NAME={vi:'VI',en:'EN'};
+const tx=v=>v==null?'':typeof v==='object'?(v[LANG]??''):(LANG==='vi'?String(v):'');
+const txAny=v=>v==null?'':typeof v==='object'?(v[LANG]??v.vi??v.en??''):String(v);
+function setTx(o,k,val){
+  const cur=o[k];
+  if(LANG==='vi'&&(cur==null||typeof cur!=='object')){setOrDel(o,k,val);return;}
+  const obj=(cur&&typeof cur==='object')?{...cur}:(cur!=null&&cur!==''?{vi:String(cur)}:{});
+  if(val===''||val==null)delete obj[LANG];else obj[LANG]=val;
+  const keys=Object.keys(obj);
+  if(!keys.length)delete o[k]; else if(keys.length===1&&keys[0]==='vi')o[k]=obj.vi; else o[k]=obj;
+}
+function tfield(lbl,o,k,after,type){
+  const other=LANG==='vi'?'en':'vi', ov=o[k]&&typeof o[k]==='object'?o[k][other]:(other==='vi'?o[k]:'');
+  field(`${lbl} [${LANG_NAME[LANG]}]`,tx(o[k]),v=>{setTx(o,k,v);after&&after(v);},type);
+  if(ov)out(`<div class="muted" style="margin-top:2px">${LANG_NAME[other]}: ${esc(ov)}</div>`);
+  else if(LANG==='en'&&o[k])out(`<div class="muted" style="margin-top:2px;color:#e0a33a">Chưa có bản tiếng Anh — đang hiện tiếng Việt.</div>`);
+}
 function btns(list){const d=out('<div class="btns"></div>');list.forEach(([t,f,cls])=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=f;d.appendChild(b);});}
 
 /* ---------------- inspector ---------------- */
@@ -374,24 +393,24 @@ function paneScene(){
   field('Kế thừa từ cảnh (bước tiếp)',sc.extends||'',v=>{setOrDel(sc,'extends',v);changed();},'select',[['','— không —'],...story.scenes.slice(0,idx).map(x=>x.id)]);
   if(sc.extends)out(`<div class="note">Cảnh này hiện mọi thứ của "${esc(sc.extends)}" cộng thêm những gì bạn thêm ở đây. Các trường để trống sẽ lấy theo cảnh gốc.</div>`);
   out('<div class="row"></div>');const row=pane.lastElementChild;const keep=pane;pane=row;
-  field('Năm (nhãn dưới)',sc.year??'',v=>{setOrDel(sc,'year',v);changed({keepInspector:true});});
-  field('Tiêu đề góc trái',sc.heading??'',v=>{setOrDel(sc,'heading',v);changed({keepInspector:true});});
+  tfield('Năm (nhãn dưới)',sc,'year',()=>changed({keepInspector:true}));
+  tfield('Tiêu đề góc trái',sc,'heading',()=>changed({keepInspector:true}));
   pane=keep;
-  field('Lời dẫn (voice-over)',sc.narration||'',v=>{sc.narration=v;saveDraft();},'textarea');
+  tfield('Lời dẫn (voice-over)',sc,'narration',()=>saveDraft(),'textarea');
   field('Hiện thước tỉ lệ (km) — nên bật cho cảnh cận trận đánh',!!r.scaleBar,v=>{sc.scaleBar=v;changed({keepInspector:true});},'checkbox');
   out('<h3>Lãnh thổ tô màu trong cảnh</h3>');
   const terrIds=Object.keys(story.territories);
   if(!terrIds.length)out('<div class="muted">Chưa có lãnh thổ — tạo ở tab "Lãnh thổ".</div>');
   const cur=r.territories||[];
   terrIds.forEach(tid=>{const t=story.territories[tid];const on=cur.includes(tid);
-    const el=out(`<label class="check"><input type="checkbox" ${on?'checked':''}><span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(t.label||tid)} <span class="muted">${esc(tid)}</span></label>`);
+    const el=out(`<label class="check"><input type="checkbox" ${on?'checked':''}><span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(txAny(t.label)||tid)} <span class="muted">${esc(tid)}</span></label>`);
     el.querySelector('input').onchange=e=>{snapshot();const list=[...(r.territories||[])];
       if(e.target.checked)list.push(tid);else list.splice(list.indexOf(tid),1);
       // giữ thứ tự vẽ theo thứ tự khai báo lãnh thổ
       sc.territories=terrIds.filter(x=>list.includes(x));changed();};
   });
   if(cur.length){out('<h3>Ẩn tên lãnh thổ</h3>');cur.forEach(tid=>{const hid=(r.hideLabels||[]).includes(tid);
-    const el=out(`<label class="check"><input type="checkbox" ${hid?'checked':''}>${esc(story.territories[tid]?.label||tid)}</label>`);
+    const el=out(`<label class="check"><input type="checkbox" ${hid?'checked':''}>${esc(txAny(story.territories[tid]?.label)||tid)}</label>`);
     el.querySelector('input').onchange=e=>{snapshot();const h=new Set(r.hideLabels||[]);e.target.checked?h.add(tid):h.delete(tid);sc.hideLabels=[...h];if(!sc.hideLabels.length)delete sc.hideLabels;changed();};});}
   out('<h3>Khung nhìn</h3>');
   out(`<div class="muted">bbox [tây, nam, đông, bắc]: <b>${esc(JSON.stringify(r.bbox||'(chưa có)'))}</b><br>Kéo nền để xoay, lăn chuột để phóng, rồi bấm "📷 Chốt khung nhìn".</div>`);
@@ -402,9 +421,9 @@ function paneObject(s){
   const o=s.obj, re=()=>changed({keepInspector:true});
   out(`<h3>${KIND_NAME[s.kind]||s.kind}</h3>`);
   if(s.inherited){const ow=ownerOf(o);out(`<div class="note">Đối tượng kế thừa từ cảnh "${esc(ow?ow.sc.id:'?')}". Sửa ở đây sẽ đổi cả ở cảnh gốc.</div>`);}
-  const facOpts=[['','—'],...facIds().map(f=>[f,story.factions[f].name||f])];
+  const facOpts=[['','—'],...facIds().map(f=>[f,txAny(story.factions[f].name)||f])];
   if(s.kind==='places'){
-    field('Tên',o.name,v=>{o.name=v;re();});
+    tfield('Tên',o,'name',re);
     field('Biểu tượng',o.type||'city',v=>{o.type=v;re();},'select',[['city','● Thành phố'],['capital','★ Thủ đô'],['fort','✦ Pháo đài'],['none','(chỉ nhãn)']]);
     field('Vị trí nhãn',o.anchor||'right',v=>{o.anchor=v;re();},'select',[['right','Phải'],['left','Trái'],['top','Trên'],['bottom','Dưới']]);
   }else if(s.kind==='armies'){
@@ -415,15 +434,15 @@ function paneObject(s){
     field('Đội hình',o.formation||'cluster',v=>{o.formation=v;re();},'select',[['cluster','Cụm'],['line','Hàng'],['arc','Vòng cung']]);
     field('Góc (độ)',o.angle||0,v=>{setOrDel(o,'angle',v);re();},'number');
     pane=keep;
-    field('Quân số / nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    tfield('Quân số / nhãn',o,'label',re);
     field('Vị trí nhãn',o.labelAt||'',v=>{setOrDel(o,'labelAt',v);re();},'select',[['','Trên'],['below','Dưới']]);
   }else if(s.kind==='battles'){
     field('Cỡ',o.size||1,v=>{setOrDel(o,'size',v);re();},'number');
-    field('Nhãn (tuỳ chọn)',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    tfield('Nhãn (tuỳ chọn)',o,'label',re);
   }else if(s.kind==='arrows'){
     field('Phe (màu)',o.faction||'',v=>{setOrDel(o,'faction',v);re();},'select',facOpts);
     field('Kiểu',o.style||'solid',v=>{o.style=v;re();},'select',[['solid','Liền — tấn công/hành quân'],['dashed','Nét đứt — rút lui/phản công/kế hoạch']]);
-    field('Nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    tfield('Nhãn',o,'label',re);
     out('<div class="row"></div>');const keep=pane;pane=pane.lastElementChild;
     field('Vị trí nhãn (0–1)',o.labelPos??.3,v=>{setOrDel(o,'labelPos',v);re();},'number');
     field('Độ dày',o.width||14,v=>{setOrDel(o,'width',v);re();},'number');
@@ -433,16 +452,16 @@ function paneObject(s){
     btns([['Đảo chiều',()=>{snapshot();o.path.reverse();re();}]]);
   }else if(s.kind==='terrain'){
     out(`<div class="muted">Loại: <b>${esc(o.type)}</b>${o.source?' · nguồn: '+esc(o.source):''}</div>`);
-    field('Nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    tfield('Nhãn',o,'label',re);
     if(o.type==='river')field('Độ rộng',o.width||11,v=>{setOrDel(o,'width',v);re();},'number');
     if(o.type==='redoubts')field('Phe',o.faction,v=>{o.faction=v;re();},'select',facOpts);
     if(o.type==='zone'){field('Màu',o.color||'#ffffff',v=>{o.color=v;re();},'color');field('Độ đậm (0–1)',o.opacity??.25,v=>{setOrDel(o,'opacity',v);re();},'number');}
   }else if(s.kind==='people'){
-    field('Nhân vật',o.id,v=>{o.id=v;re();},'select',Object.keys(story.people).map(k=>[k,story.people[k].name||k]));
+    field('Nhân vật',o.id,v=>{o.id=v;re();},'select',Object.keys(story.people).map(k=>[k,txAny(story.people[k].name)||k]));
     field('Hiện thẻ chân dung lớn bên phải',!!o.card,v=>{setOrDel(o,'card',v||undefined);re();},'checkbox');
     field('Cỡ ảnh hình thoi',o.size||118,v=>{setOrDel(o,'size',v);re();},'number');
   }else if(s.kind==='terrLabel'){
-    const t=o;field('Tên trên bản đồ',t.label||'',v=>{t.label=v;re();});
+    const t=o;tfield('Tên trên bản đồ',t,'label',re);
     field('Cỡ chữ',t.labelSize||64,v=>{setOrDel(t,'labelSize',v);re();},'number');
     field('Hiện biểu tượng cờ',t.emblem!==false,v=>{t.emblem=v?undefined:false;if(v)delete t.emblem;re();},'checkbox');
     btns([['Sửa lãnh thổ này →',()=>{terrSel=s.tid;tab='terr';sel=null;renderInspector();drawEdit();}]]);
@@ -454,7 +473,7 @@ function paneTerr(){
   out('<h3>Thư viện lãnh thổ</h3>');
   const list=out('<div class="list"></div>');
   ids.forEach(id=>{const t=story.territories[id];const d=document.createElement('div');d.className='it'+(id===terrSel?' on':'');
-    d.innerHTML=`<span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(t.label||id)} <span class="muted">${esc(id)}</span>`;
+    d.innerHTML=`<span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(txAny(t.label)||id)} <span class="muted">${esc(id)}</span>`;
     d.onclick=()=>{terrSel=id;shapeSel=null;renderInspector();drawEdit();};list.appendChild(d);});
   btns([['+ Lãnh thổ mới',()=>{snapshot();const id=uniqueId('lanh-tho',x=>story.territories[x]);story.territories[id]={faction:facIds()[0]||'',label:'',countries:[],add:[],remove:[]};terrSel=id;ensureTerrInScene(id);changed({territories:true});}],
     ['Nhân bản',()=>{if(!terrSel)return;snapshot();const id=uniqueId(terrSel+'-b',x=>story.territories[x]);story.territories[id]=JSON.parse(JSON.stringify(story.territories[terrSel]));terrSel=id;changed({territories:true});}],
@@ -465,8 +484,8 @@ function paneTerr(){
   out('<h3>Thông tin</h3>');
   field('Mã (id)',terrSel,v=>{v=String(v).trim();if(!v||story.territories[v])return;story.territories[v]=t;delete story.territories[terrSel];
     story.scenes.forEach(s=>{['territories','hideLabels'].forEach(k=>{if(s[k])s[k]=s[k].map(x=>x===terrSel?v:x);});});terrSel=v;saveDraft();});
-  field('Phe (màu)',t.faction,v=>{t.faction=v;re();},'select',[['','—'],...facIds().map(f=>[f,story.factions[f].name||f])]);
-  field('Tên trên bản đồ',t.label||'',v=>{t.label=v;if(v&&!t.labelAt){const c=d3.geoCentroid({type:'GeometryCollection',geometries:eng.territoryParts(terrSel).fill});t.labelAt=[r3(c[0]),r3(c[1])];}re();});
+  field('Phe (màu)',t.faction,v=>{t.faction=v;re();},'select',[['','—'],...facIds().map(f=>[f,txAny(story.factions[f].name)||f])]);
+  tfield('Tên trên bản đồ',t,'label',v=>{if(v&&!t.labelAt){const c=d3.geoCentroid({type:'GeometryCollection',geometries:eng.territoryParts(terrSel).fill});t.labelAt=[r3(c[0]),r3(c[1])];}re();});
   field('Cỡ chữ',t.labelSize||64,v=>{setOrDel(t,'labelSize',v);re();},'number');
   const inScene=(resolved().territories||[]).includes(terrSel);
   field('Hiện trong cảnh hiện tại',inScene,v=>{const sc=scene();const list=[...(resolved().territories||[])];if(v)list.push(terrSel);else list.splice(list.indexOf(terrSel),1);sc.territories=Object.keys(story.territories).filter(x=>list.includes(x));re();},'checkbox');
@@ -507,6 +526,8 @@ function paneTerr(){
   if(shapeSel)out('<div class="note">Đang sửa điểm của vùng: kéo chấm trắng, chấm cam để thêm điểm, Shift+nhấp để xoá điểm. Vùng có tên 🔗 được dùng chung — sửa một chỗ, mọi lãnh thổ dùng nó đều đổi.</div>');
   out('<div class="muted" style="margin-top:10px">Viền vàng nét đứt = vùng của lãnh thổ; viền đỏ = vùng bị trừ. Phần nằm ngoài biển tự bị cắt nên không cần vẽ sát bờ biển.</div>');
 }
+let COUNTRIES={};
+const COUNTRY_OPTS=()=>[['','— chọn —'],...Object.entries(COUNTRIES).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>[c,n+' ('+c+')'])];
 /* ---------------- ranh giới lịch sử Cliopatria (CC BY 4.0) ---------------- */
 const CLIO_SRC='Cliopatria (Seshat Global History Databank), CC BY 4.0';
 let clioIndex=null, clioTopo=null, clioYear=null, clioQuery='', clioPreview=null;
@@ -553,22 +574,23 @@ async function renderClio(){
   else if(list.length>60)el.insertAdjacentHTML('beforeend',`<div class="muted">… còn ${list.length-60} kết quả, hãy gõ thêm để lọc.</div>`);
 }
 
-const FLAG_TYPES=[['nordic','Chữ thập Bắc Âu'],['cross','Chữ thập giữa'],['saltire','Chữ X'],['stripes-h','Sọc ngang'],['stripes-v','Sọc dọc'],['circle','Hình tròn'],['star','Ngôi sao'],['crescent','Trăng lưỡi liềm'],['letter','Chữ cái'],['image','Ảnh (huy hiệu)'],['solid','Một màu']];
-const FLAG_PARAMS={nordic:['bg','cross'],cross:['bg','cross'],saltire:['bg','cross'],'stripes-h':['colors'],'stripes-v':['colors'],circle:['bg','fg'],star:['bg','fg'],crescent:['bg','fg'],letter:['bg','fg','text'],image:['src','zoom','bg'],solid:['bg']};
-const PARAM_NAME={bg:'Màu nền',cross:'Màu chữ thập',fg:'Màu hình',colors:'Các màu sọc (cách nhau dấu phẩy)',text:'Chữ',src:'Đường dẫn ảnh (vd images/eagle.png)',zoom:'Phóng ảnh'};
+const FLAG_TYPES=[['country','🏳 Cờ quốc gia hiện đại'],['nordic','Chữ thập Bắc Âu'],['cross','Chữ thập giữa'],['saltire','Chữ X'],['stripes-h','Sọc ngang'],['stripes-v','Sọc dọc'],['circle','Hình tròn'],['star','Ngôi sao'],['crescent','Trăng lưỡi liềm'],['letter','Chữ cái'],['image','Ảnh (huy hiệu)'],['solid','Một màu']];
+const FLAG_PARAMS={country:['code'],nordic:['bg','cross'],cross:['bg','cross'],saltire:['bg','cross'],'stripes-h':['colors'],'stripes-v':['colors'],circle:['bg','fg'],star:['bg','fg'],crescent:['bg','fg'],letter:['bg','fg','text'],image:['src','zoom','bg'],solid:['bg']};
+const PARAM_NAME={code:'Quốc gia',bg:'Màu nền',cross:'Màu chữ thập',fg:'Màu hình',colors:'Các màu sọc (cách nhau dấu phẩy)',text:'Chữ',src:'Đường dẫn ảnh (vd images/eagle.png)',zoom:'Phóng ảnh'};
 function paneFac(){
   out('<h3>Các phe</h3>');const L=out('<div class="list"></div>');
   const re=()=>changed({territories:true,keepInspector:true});
   facIds().forEach(id=>{const f=story.factions[id];
     const d=document.createElement('div');d.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px';
     L.appendChild(d);const keep=pane;pane=d;
-    out(`<div style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${esc(f.color)}"></span><b style="flex:1">${esc(f.name||id)}</b><span class="muted">${esc(id)}</span></div>`);
-    field('Tên',f.name||'',v=>{f.name=v;saveDraft();});
+    out(`<div style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${esc(f.color)}"></span><b style="flex:1">${esc(txAny(f.name)||id)}</b><span class="muted">${esc(id)}</span></div>`);
+    tfield('Tên',f,'name',()=>saveDraft());
     field('Màu lãnh thổ',f.color||'#888888',v=>{f.color=v;re();},'color');
     f.flag=f.flag||{type:'solid',bg:f.color};
     field('Kiểu cờ',f.flag.type,v=>{f.flag={type:v,bg:f.flag.bg||'#ffffff',cross:f.flag.cross||'#1f5fae',fg:f.flag.fg||'#d6423a',colors:f.flag.colors||['#ffffff','#d6423a']};
       Object.keys(f.flag).forEach(k=>{if(k!=='type'&&!(FLAG_PARAMS[v]||[]).includes(k))delete f.flag[k];});changed({territories:true});},'select',FLAG_TYPES);
     (FLAG_PARAMS[f.flag.type]||[]).forEach(k=>{
+      if(k==='code'){field(PARAM_NAME[k],f.flag.code||'',v=>{f.flag.code=v;re();},'select',COUNTRY_OPTS());return;}
       if(k==='colors')field(PARAM_NAME[k],(f.flag.colors||[]).join(', '),v=>{f.flag.colors=String(v).split(',').map(x=>x.trim()).filter(Boolean);re();});
       else if(k==='src'||k==='text')field(PARAM_NAME[k],f.flag[k]||'',v=>{f.flag[k]=v;re();});
       else if(k==='zoom')field(PARAM_NAME[k],f.flag.zoom||1,v=>{setOrDel(f.flag,'zoom',v);re();},'number');
@@ -585,9 +607,9 @@ function panePeople(){
   const re=()=>changed({keepInspector:true});
   Object.keys(story.people).forEach(id=>{const p=story.people[id];
     const d=document.createElement('div');d.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px';pane.appendChild(d);const keep=pane;pane=d;
-    out(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(p.name||id)}</b><span class="muted">${esc(id)}</span></div>`);
-    field('Tên hiển thị',p.name||'',v=>{p.name=v;re();});
-    field('Năm (sinh–mất hoặc trị vì)',p.years||'',v=>{setOrDel(p,'years',v);re();});
+    out(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(txAny(p.name)||id)}</b><span class="muted">${esc(id)}</span></div>`);
+    tfield('Tên hiển thị',p,'name',re);
+    tfield('Năm (sinh–mất hoặc trị vì)',p,'years',re);
     field('Phe',p.faction||'',v=>{setOrDel(p,'faction',v);re();},'select',[['','—'],...facIds()]);
     field('Ảnh (đường dẫn trong thư mục câu chuyện, vd images/ten.jpg)',p.image||'',v=>{setOrDel(p,'image',v);re();renderInspector();});
     field('Credit (tác giả – giấy phép)',p.credit||'',v=>{setOrDel(p,'credit',v);re();});
@@ -636,6 +658,7 @@ async function init(){
     if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();deleteSelected();}
     if(e.key==='PageDown')showScene(idx+1); if(e.key==='PageUp')showScene(idx-1);
   });
+  $('#langPick').onchange=e=>{LANG=e.target.value;eng.setLang(LANG);eng.refresh();renderAll();toast(LANG==='en'?'Đang sửa chữ tiếng Anh. Chỗ nào chưa dịch sẽ hiện tiếng Việt.':'Đang sửa chữ tiếng Việt.');};
   $('#btnUndo').onclick=doUndo;$('#btnRedo').onclick=doRedo;
   $('#btnSave').onclick=()=>{download('story.json',formatStory(story));toast('Đã tải story.json — đưa file này vào thư mục câu chuyện trong repo (hoặc gửi cho Claude).');};
   $('#btnOpen').onclick=()=>$('#fileInput').click();
@@ -643,8 +666,9 @@ async function init(){
   $('#btnNew').onclick=()=>{if(!confirm('Tạo câu chuyện mới? (Câu chuyện hiện tại vẫn còn bản nháp trong trình duyệt.)'))return;loadStory(blankStory(),'local:new','',{skipDraft:true});};
   $('#btnPlayScene').onclick=()=>{if(playTimer){stopPlay();return;}playFrom(idx,false);};
   $('#btnPlayAll').onclick=()=>{if(playTimer){stopPlay();return;}$('#btnPlayAll').classList.add('on');playFrom(idx,true);};
-  $('#btnPlayer').onclick=()=>{if(!storyPath||storyPath.startsWith('local:')){toast('Trình chiếu mở câu chuyện trong repo. Hãy lưu file vào repo trước.');return;}open('player.html?story='+encodeURIComponent(storyPath)+'#'+(idx+1),'_blank');};
+  $('#btnPlayer').onclick=()=>{if(!storyPath||storyPath.startsWith('local:')){toast('Trình chiếu mở câu chuyện trong repo. Hãy lưu file vào repo trước.');return;}open('player.html?story='+encodeURIComponent(storyPath)+'&lang='+LANG+'#'+(idx+1),'_blank');};
   sceneOps();
+  try{COUNTRIES=await (await fetch(eng.FLAGS+'countries.json')).json();}catch(e){}
   let list=[];try{list=await (await fetch('stories/index.json',{cache:'no-store'})).json();}catch(e){}
   const pick=$('#storyPick');pick.innerHTML=list.map(s=>`<option value="${esc(s.path)}">${esc(s.title)}</option>`).join('')+'<option value="">— câu chuyện đang mở —</option>';
   pick.onchange=()=>{if(pick.value)loadFromRepo(pick.value);};
