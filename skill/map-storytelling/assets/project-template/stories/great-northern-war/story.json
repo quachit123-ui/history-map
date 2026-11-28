@@ -414,7 +414,7 @@
       "territories": ["russia1700","sweden1700"],
       "places": [
         {"name":{"vi":"Narva","en":"Narva"},"at":[28.19,59.38],"type":"fort","anchor":"right"},
-        {"name":{"vi":"Pärnu","en":"Pärnu"},"at":[24.5,58.38],"type":"city","anchor":"bottom"}
+        {"name":{"vi":"Pärnu","en":"Parnu"},"at":[24.5,58.38],"type":"city","anchor":"bottom"}
       ],
       "armies": [
         {
@@ -434,7 +434,7 @@
       ],
       "narration": {
         "vi": "Tháng 11/1700, Charles XII đổ bộ ở Pärnu rồi hành quân thần tốc khoảng 250 km về phía đông với chừng 10.000 quân để giải vây Narva.",
-        "en": "In November 1700 Charles XII landed at Pärnu and marched about 250 km east with some 10,000 men to relieve Narva."
+        "en": "In November 1700 Charles XII landed at Parnu and marched about 250 km east with some 10,000 men to relieve Narva."
       }
     },
     {

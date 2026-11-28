@@ -163,3 +163,4 @@ Toạ độ, màu sắc và bố cục dùng chung cho cả hai ngôn ngữ, nê
 - **Trình chiếu:** `player.html?story=…&lang=en`.
 - **Studio:** ô ngôn ngữ trên thanh tiêu đề. Mỗi ô chữ ghi vào đúng ngôn ngữ đang chọn và hiện bản ngôn ngữ kia ngay bên dưới để đối chiếu.
 - Trường nào chưa có bản tiếng Anh thì tự hiện tiếng Việt.
+- Quy ước: bản tiếng Anh viết **không dấu** (Thang Long, Bach Dang, Tran Hung Dao, Dai Viet), cả địa danh, tên riêng lẫn tiêu đề.

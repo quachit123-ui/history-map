@@ -55,6 +55,7 @@ Repo của người dùng (giao tiếp bằng **tiếng Việt**) để làm ả
 
 ## Lưu ý
 - **Song ngữ:** mọi câu chuyện viết cả tiếng Việt và tiếng Anh (`{"vi":…, "en":…}` cho tên, nhãn, tiêu đề, lời dẫn). Bản tiếng Anh xuất bằng `--lang en`.
+  - Bản tiếng Anh viết **không dấu**, kể cả địa danh, tên riêng và tiêu đề (Thang Long, Bach Dang, Tran Hung Dao, Dai Viet, Parnu).
 - **Cờ:** dùng cờ quốc gia hiện đại (`{"type":"country","code":"vn"}`) cho dễ nhận biết.
   - Chính thể không có quốc gia kế tục rõ ràng (vd Chiêm Thành) thì dùng biểu tượng riêng (`letter`) và nói rõ với người dùng.
   - Ví dụ cách chọn: Đại Việt → cờ Việt Nam; nhà Nguyên/Mông Cổ → cờ Mông Cổ (có thể đổi sang cờ Trung Quốc nếu người dùng muốn).
