@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History Map Studio</title>
+<link rel="stylesheet" href="engine/map-engine.css">
+<link rel="stylesheet" href="studio/studio.css">
+<script src="engine/lib/d3.min.js"></script>
+<script src="engine/lib/topojson-client.min.js"></script>
+<script src="engine/lib/world-50m.js"></script>
+<script src="engine/lib/lakes.js"></script>
+<script src="engine/map-engine.js"></script>
+<script src="engine/story-format.js"></script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">History Map <b>Studio</b></div>
+    <select id="storyPick" title="Câu chuyện có sẵn trong repo"></select>
+    <button id="btnNew" title="Tạo câu chuyện mới">Mới</button>
+    <button id="btnOpen" title="Mở file story.json trên máy">Mở…</button>
+    <button id="btnSave" class="primary" title="Tải story.json về máy">Lưu story.json</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    <span class="sp"></span>
+    <button id="btnUndo" title="Hoàn tác (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Làm lại (Ctrl+Y)">↷</button>
+    <button id="btnPlayScene" title="Xem hiệu ứng của cảnh này">▶ Cảnh</button>
+    <button id="btnPlayAll" title="Phát từ cảnh này đến hết">▶▶ Tất cả</button>
+    <button id="btnPlayer" title="Mở trình chiếu toàn màn hình">Trình chiếu ↗</button>
+  </header>
+  <main>
+    <aside id="scenes">
+      <div id="sceneList"></div>
+      <div class="sceneBtns">
+        <button id="scNew" title="Cảnh mới, giữ khung nhìn và lãnh thổ hiện tại">+ Cảnh</button>
+        <button id="scStep" title="Cảnh kế thừa cảnh này — để thêm diễn biến từng bước">+ Bước tiếp</button>
+        <button id="scDup">Nhân bản</button>
+        <button id="scDel" class="danger">Xoá</button>
+        <button id="scUp">↑ Lên</button>
+        <button id="scDown">↓ Xuống</button>
+      </div>
+    </aside>
+    <section id="center">
+      <div id="tools"></div>
+      <div id="viewport"><div id="stage"></div></div>
+      <div id="status"><span id="stMode"></span><span id="stPos"></span><span id="stCountry"></span></div>
+    </section>
+    <aside id="inspector">
+      <div class="tabs" id="tabs"></div>
+      <div id="pane"></div>
+    </aside>
+  </main>
+</div>
+<script src="studio/studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+- charles12.jpg: File:Karl XII 1706.jpg — David von Krafft — Public domain — https://commons.wikimedia.org/wiki/File:Karl_XII_1706.jpg
+- peter1.jpg: File:Unknown artist after J.-M. Nattier, Portrait of Peter the Great.jpg — After Jean-Marc Nattier — Public domain — https://commons.wikimedia.org/wiki/File:Unknown_artist_after_J.-M._Nattier,_Portrait_of_Peter_the_Great.jpg

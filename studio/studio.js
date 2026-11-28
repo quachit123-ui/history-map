@@ -1,0 +1,523 @@
+/* History Map Studio — trình chỉnh sửa trực quan cho story.json.
+   Mọi thay đổi ghi thẳng vào object `story`; MapEngine vẽ lại. Lưu = tải story.json về máy (và tự lưu nháp trong trình duyệt). */
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LISTS=['places','arrows','battles','armies','terrain'];
+const r3=v=>Math.round(v*1000)/1000;
+
+let story=null, storyPath='', base='', eng=null, idx=0;
+let sel=null;            // {key} — ref của đối tượng đang chọn (vd "armies:2", "terr:russia1700")
+let mode='select';       // select | add-* | draw-* | pick-country
+let tab='scene';
+let terrSel=null;        // id lãnh thổ đang sửa (tab Lãnh thổ)
+let shapeSel=null;       // {tid, list:'add'|'remove', i}
+let drawing=null;        // {kind, pts:[[lon,lat]...]}
+let undo=[], redo=[];
+let playTimer=null;
+
+/* ---------------- tải / lưu ---------------- */
+function blankStory(){return {title:'Câu chuyện mới',holdSeconds:7,
+  factions:{a:{name:'Phe A',color:'#2f6bc8',flag:{type:'stripes-h',colors:['#ffffff','#2f6bc8']}},b:{name:'Phe B',color:'#d6423a',flag:{type:'stripes-h',colors:['#ffffff','#d6423a']}}},
+  territories:{},people:{},shapes:{},lakes:[],
+  scenes:[{id:'canh-1',year:'',bbox:[-20,25,60,65],territories:[],narration:''}]};}
+function normalize(s){
+  ['factions','territories','people','shapes'].forEach(k=>{if(!s[k]||typeof s[k]!=='object')s[k]={};});
+  if(!Array.isArray(s.scenes)||!s.scenes.length)s.scenes=blankStory().scenes;
+  s.scenes.forEach((sc,i)=>{if(!sc.id)sc.id='canh-'+(i+1);});
+  return s;
+}
+function draftKey(){return 'hms:draft:'+(storyPath||'local');}
+function saveDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),story}));}catch(e){}}
+function loadStory(s,path,b,opt){
+  story=normalize(s); storyPath=path||''; base=b||''; idx=0; sel=null; terrSel=null; shapeSel=null; drawing=null; undo=[]; redo=[];
+  if(!(opt&&opt.skipDraft)){
+    try{const d=JSON.parse(localStorage.getItem(draftKey())||'null');
+      if(d&&d.story&&JSON.stringify(d.story)!==JSON.stringify(story)&&confirm('Có bản nháp chưa lưu của câu chuyện này ('+new Date(d.t).toLocaleString()+'). Khôi phục?'))story=normalize(d.story);}catch(e){}
+  }
+  eng.setStory(story,base); showScene(0); renderAll();
+  document.title=(story.title||'Câu chuyện')+' — History Map Studio';
+}
+async function loadFromRepo(path){
+  try{const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);
+    loadStory(await r.json(),path,path.replace(/[^/]*$/,''));}
+  catch(e){toast('Không tải được '+path+' ('+e.message+')');}
+}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+
+/* ---------------- lịch sử (hoàn tác) ---------------- */
+function snapshot(){undo.push(JSON.stringify(story));if(undo.length>150)undo.shift();redo=[];updateUndo();}
+function changed(opt){saveDraft();eng.refresh(opt);drawEdit();if(!(opt&&opt.keepInspector))renderInspector();renderScenes();}
+function restore(json){story=JSON.parse(json);eng.setStory(story);idx=Math.min(idx,story.scenes.length-1);sel=null;shapeSel=null;eng.refresh({territories:true});drawEdit();renderAll();saveDraft();}
+function doUndo(){if(!undo.length)return;redo.push(JSON.stringify(story));restore(undo.pop());updateUndo();}
+function doRedo(){if(!redo.length)return;undo.push(JSON.stringify(story));restore(redo.pop());updateUndo();}
+function updateUndo(){$('#btnUndo').disabled=!undo.length;$('#btnRedo').disabled=!redo.length;}
+
+/* ---------------- tiện ích dữ liệu ---------------- */
+const scene=()=>story.scenes[idx];
+const resolved=()=>eng.scene();
+const facIds=()=>Object.keys(story.factions);
+const shapeArr=r=>typeof r==='string'?story.shapes[r]:r;
+function uniqueId(prefix,exists){let i=1,id=prefix;while(exists(id)){i++;id=prefix+'-'+i;}return id;}
+function ownerOf(obj){ // tìm cảnh + danh sách đang chứa object (kể cả đối tượng kế thừa)
+  for(const sc of story.scenes){for(const k of [...LISTS,'people']){const a=sc[k];if(Array.isArray(a)){const i=a.indexOf(obj);if(i>=0)return {sc,k,i};}}}
+  return null;
+}
+function selInfo(){if(!sel)return null;const r=eng.refs().get(sel.key);if(!r)return null;const [kind]=sel.key.split(':');return {...r,kind:r.kind==='terrLabel'?'terrLabel':kind};}
+
+/* ---------------- sân khấu ---------------- */
+let scale=1;
+function fit(){
+  const vp=$('#viewport'),w=vp.clientWidth,h=vp.clientHeight;scale=Math.min(w/1920,h/1080);
+  const st=$('#stage');st.style.transform=`translate(${(w-1920*scale)/2}px,${(h-1080*scale)/2}px) scale(${scale})`;
+}
+function toStage(e){const r=$('#stage').getBoundingClientRect();return [(e.clientX-r.left)/scale,(e.clientY-r.top)/scale];}
+function showScene(i){idx=Math.max(0,Math.min(story.scenes.length-1,i));sel=null;shapeSel=shapeSel&&tab==='terr'?shapeSel:null;drawing=null;eng.show(idx,false);drawEdit();renderScenes();renderInspector();}
+
+/* ---------------- lớp chỉnh sửa (tay cầm, khung chọn, xem trước) ---------------- */
+function drawEdit(){
+  const L=eng.editLayer; L.selectAll('*').remove();
+  const P=ll=>eng.visible(ll)?eng.project(ll):null;
+  // viền lãnh thổ đang sửa
+  if(tab==='terr'&&terrSel&&story.territories[terrSel]){
+    const parts=eng.territoryParts(terrSel);
+    L.append('path').attr('class','terrOutline').attr('d',parts.fill.map(g=>eng.geoPath(g)||'').join(''));
+    if(parts.rem.length)L.append('path').attr('class','terrOutline rem').attr('d',parts.rem.map(g=>eng.geoPath(g)||'').join(''));
+  }
+  // tay cầm cho đường/đa giác
+  const ring=editableRing();
+  if(ring){
+    const closed=ring.closed, pts=ring.pts;
+    if(closed&&pts.length>2)L.append('path').attr('class','drawPrev').attr('d',eng.geoPath(eng.smallPoly(pts)));
+    const n=pts.length, segs=closed?n:n-1;
+    for(let i=0;i<segs;i++){const a=P(pts[i]),b=P(pts[(i+1)%n]);if(!a||!b)continue;
+      L.append('circle').attr('class','h mid').attr('r',7).attr('cx',(a[0]+b[0])/2).attr('cy',(a[1]+b[1])/2).attr('data-h','mid:'+i);}
+    pts.forEach((p,i)=>{const q=P(p);if(q)L.append('circle').attr('class','h').attr('r',10).attr('cx',q[0]).attr('cy',q[1]).attr('data-h','v:'+i);});
+  }
+  // khung chọn
+  if(sel){const el=eng.container.querySelector(`[data-ref="${CSS.escape(sel.key)}"]`);
+    if(el&&el.style.display!=='none'){const r=el.getBoundingClientRect(),s=$('#stage').getBoundingClientRect();
+      if(r.width||r.height)L.append('rect').attr('class','selbox').attr('x',(r.left-s.left)/scale-8).attr('y',(r.top-s.top)/scale-8).attr('width',r.width/scale+16).attr('height',r.height/scale+16).attr('rx',8);}}
+  // xem trước khi đang vẽ
+  if(drawing&&drawing.pts.length){
+    const q=drawing.pts.map(P).filter(Boolean);const area=['add-forest','add-marsh','add-zone','draw-add','draw-remove'].includes(drawing.kind);
+    L.append('path').attr('class','drawPrev').attr('d','M'+q.join('L')+(area?'Z':'')).style('fill',area?null:'none');
+    q.forEach(p=>L.append('circle').attr('class','h').attr('r',7).attr('cx',p[0]).attr('cy',p[1]).style('pointer-events','none'));
+  }
+}
+// điểm có thể sửa của đối tượng đang chọn: mũi tên/sông/đồn luỹ (đường) hoặc rừng/vùng/ranh giới (đa giác)
+function editableRing(){
+  if(tab==='terr'&&shapeSel){const t=story.territories[shapeSel.tid];const r=t&&t[shapeSel.list]&&shapeArr(t[shapeSel.list][shapeSel.i]);return r?{pts:r,closed:true,shape:true}:null;}
+  const s=selInfo(); if(!s)return null;
+  if(s.kind==='arrows')return {pts:s.obj.path,closed:false};
+  if(s.kind==='terrain'){const t=s.obj;if(t.area)return {pts:t.area,closed:true};return {pts:t.path||t.points,closed:false,dots:t.type==='redoubts'};}
+  return null;
+}
+
+/* ---------------- chuột ---------------- */
+let drag=null;
+function onDown(e){
+  if(e.button!==0||playTimer)return;
+  const p=toStage(e), ll=eng.invert(p);
+  const h=e.target.closest&&e.target.closest('[data-h]');
+  // tay cầm điểm
+  if(h){const ring=editableRing();if(!ring)return;const [t,i]=h.dataset.h.split(':');
+    snapshot();
+    if(t==='mid'){ring.pts.splice(+i+1,0,ll.slice());drag={type:'vertex',i:+i+1,ring};}
+    else if(e.shiftKey||e.altKey){const min=ring.closed?3:2;if(ring.pts.length>min){ring.pts.splice(+i,1);afterGeomEdit(ring,true);}return;}
+    else drag={type:'vertex',i:+i,ring};
+    capture(e);return;}
+  if(mode==='pick-country'){pickCountry(ll);return;}
+  if(mode.startsWith('add-')||mode.startsWith('draw-')){addAt(ll,e);return;}
+  const el=e.target.closest&&e.target.closest('[data-ref]');
+  if(el){sel={key:el.getAttribute('data-ref')};
+    const s=selInfo();
+    if(s&&s.kind==='terrLabel'&&tab!=='terr'){/* giữ tab */}
+    if(tab!=='scene'&&tab!=='terr')tab='scene';
+    renderInspector();drawEdit();
+    snapshot();
+    if(s&&(s.kind==='arrows'||s.kind==='terrain'))drag={type:'whole',last:ll,pts:editableRing().pts,moved:false};
+    else if(s){const key=s.kind==='terrLabel'?'labelAt':'at';const q=eng.project(s.obj[key]);drag={type:'point',arr:s.obj[key],off:[p[0]-q[0],p[1]-q[1]],moved:false,terr:s.kind==='terrLabel'};}
+    capture(e);return;}
+  // nền: bỏ chọn + kéo để di chuyển khung nhìn
+  if(sel){sel=null;renderInspector();drawEdit();}
+  drag={type:'pan',start:p,cam:{...eng.camera()}};capture(e);
+}
+function capture(e){$('#stage').setPointerCapture(e.pointerId);}
+function onMove(e){
+  const p=toStage(e),ll=eng.invert(p);
+  if(ll){$('#stPos').innerHTML=`<b>${ll[0].toFixed(3)}, ${ll[1].toFixed(3)}</b> (lon, lat)`;
+    if(mode==='pick-country'||!drag){const c=eng.countryAt(ll);$('#stCountry').innerHTML=c?'Nước hiện đại: <b>'+esc(c)+'</b>':'';}}
+  if(!drag)return;
+  if(drag.type==='pan'){const c=drag.cam,k=180/Math.PI/c.scale;
+    eng.setCamera({...c,lon:c.lon-(p[0]-drag.start[0])*k/Math.max(.2,Math.cos(c.lat*Math.PI/180)),lat:Math.max(-85,Math.min(85,c.lat+(p[1]-drag.start[1])*k))});drawEdit();return;}
+  if(!ll)return;
+  if(drag.type==='point'){const q=eng.invert([p[0]-drag.off[0],p[1]-drag.off[1]]);if(!q)return;drag.arr[0]=r3(q[0]);drag.arr[1]=r3(q[1]);drag.moved=true;eng.reposition();drawEdit();}
+  else if(drag.type==='vertex'){drag.ring.pts[drag.i]=[r3(ll[0]),r3(ll[1])];afterGeomEdit(drag.ring,false);}
+  else if(drag.type==='whole'){const dl=ll[0]-drag.last[0],dt=ll[1]-drag.last[1];drag.last=ll;drag.pts.forEach(q=>{q[0]=r3(q[0]+dl);q[1]=r3(q[1]+dt);});drag.moved=true;eng.reposition();drawEdit();}
+}
+function afterGeomEdit(ring,final){
+  if(ring.shape){eng.invalidate();if(final)changed({territories:true,keepInspector:true});else drawEdit();}
+  else {eng.reposition();drawEdit();if(final){saveDraft();}}
+}
+function onUp(){
+  if(!drag)return;const d=drag;drag=null;
+  if(d.type==='pan'){return;}
+  if(d.type==='vertex'){afterGeomEdit(d.ring,true);saveDraft();renderInspector();return;}
+  if(!d.moved){undo.pop();updateUndo();return;}
+  saveDraft();renderInspector();drawEdit();
+}
+function onWheel(e){
+  e.preventDefault();if(playTimer)return;
+  const p=toStage(e),c=eng.camera(),k=Math.exp(-e.deltaY*0.0015);
+  eng.setCamera({...c,scale:Math.max(150,Math.min(400000,c.scale*k)),tx:p[0]-(p[0]-c.tx)*k,ty:p[1]-(p[1]-c.ty)*k});drawEdit();
+}
+function onDbl(){if(drawing)finishDrawing();}
+
+/* ---------------- thêm đối tượng ---------------- */
+const ADD_LABEL={'add-place':'Địa danh','add-army':'Đạo quân','add-battle':'Trận đánh','add-person':'Nhân vật','add-arrow':'Mũi tên','add-river':'Sông',
+  'add-redoubts':'Đồn luỹ','add-forest':'Rừng','add-marsh':'Đầm lầy','add-zone':'Vùng','draw-add':'Vẽ vùng thêm','draw-remove':'Vẽ vùng bớt','pick-country':'Chọn nước'};
+function own(list){const sc=scene();if(!Array.isArray(sc[list]))sc[list]=[];return sc[list];}
+function selectNew(list,obj){eng.refresh();const r=[...eng.refs().entries()].find(([k,v])=>v.obj===obj);sel=r?{key:r[0]}:null;}
+function addAt(ll,e){
+  if(!ll)return; const pt=[r3(ll[0]),r3(ll[1])];
+  const single={'add-place':()=>({list:'places',o:{name:'Địa danh',at:pt,type:'city',anchor:'right'}}),
+    'add-army':()=>({list:'armies',o:{faction:facIds()[0]||'',at:pt,n:3,formation:'cluster',label:''}}),
+    'add-battle':()=>({list:'battles',o:{at:pt}}),
+    'add-person':()=>{const ids=Object.keys(story.people);if(!ids.length){toast('Chưa có nhân vật — thêm ở tab "Nhân vật" trước.');return null;}return {list:'people',o:{id:ids[0],at:pt,card:true}};}}[mode];
+  if(single){const r=single();if(!r)return;snapshot();own(r.list).push(r.o);setMode('select');changed();selectNew(r.list,r.o);renderInspector();drawEdit();return;}
+  if(!drawing)drawing={kind:mode,pts:[]};
+  drawing.pts.push(pt);drawEdit();
+  if(e.detail>=2)finishDrawing();
+}
+function finishDrawing(){
+  const d=drawing;drawing=null;if(!d){return;}
+  // nhấp đúp tạo 2 điểm trùng nhau — bỏ điểm thừa
+  const pts=d.pts.filter((p,i,a)=>i===0||Math.abs(p[0]-a[i-1][0])+Math.abs(p[1]-a[i-1][1])>1e-6);
+  const area=['add-forest','add-marsh','add-zone','draw-add','draw-remove'].includes(d.kind);
+  if(pts.length<(area?3:2)){toast(area?'Cần ít nhất 3 điểm.':'Cần ít nhất 2 điểm.');drawEdit();return;}
+  snapshot();
+  if(d.kind==='draw-add'||d.kind==='draw-remove'){const t=story.territories[terrSel];const k=d.kind==='draw-add'?'add':'remove';(t[k]=t[k]||[]).push(pts);
+    shapeSel={tid:terrSel,list:k,i:t[k].length-1};setMode('select');changed({territories:true});return;}
+  let o;
+  if(d.kind==='add-arrow')o={list:'arrows',v:{faction:facIds()[0]||'',path:pts}};
+  else if(d.kind==='add-river')o={list:'terrain',v:{type:'river',path:pts,label:''}};
+  else if(d.kind==='add-redoubts')o={list:'terrain',v:{type:'redoubts',faction:facIds()[0]||'',points:pts}};
+  else o={list:'terrain',v:{type:d.kind.replace('add-',''),area:pts}};
+  own(o.list).push(o.v);setMode('select');changed();selectNew(o.list,o.v);renderInspector();drawEdit();
+}
+function pickCountry(ll){
+  if(!ll||!terrSel)return;const c=eng.countryAt(ll);if(!c)return;const t=story.territories[terrSel];
+  snapshot();t.countries=t.countries||[];const i=t.countries.indexOf(c);if(i>=0)t.countries.splice(i,1);else t.countries.push(c);
+  ensureTerrInScene(terrSel);changed({territories:true});toast((i>=0?'Bỏ ':'Thêm ')+c);
+}
+function ensureTerrInScene(tid){const sc=scene();sc.territories=sc.territories||[];if(!resolved().territories||!resolved().territories.includes(tid))sc.territories.push(tid);}
+function deleteSelected(){
+  const s=selInfo();if(!s)return;
+  if(s.kind==='terrLabel'){toast('Nhãn lãnh thổ: xoá chữ ở ô "Tên trên bản đồ" để ẩn.');return;}
+  const own=ownerOf(s.obj);if(!own)return;
+  if(own.sc!==scene()&&!confirm('Đối tượng này thuộc cảnh "'+own.sc.id+'" (được kế thừa). Xoá ở cảnh gốc?'))return;
+  snapshot();own.sc[own.k].splice(own.i,1);sel=null;changed();
+}
+
+/* ---------------- công cụ ---------------- */
+const TOOLS=[['select','✋ Chọn / kéo'],null,['add-place','📍 Địa danh'],['add-army','⬤ Quân'],['add-battle','💥 Trận'],['add-person','◆ Nhân vật'],['add-arrow','➜ Mũi tên'],null,
+  ['add-river','〰 Sông'],['add-forest','🌲 Rừng'],['add-marsh','≋ Đầm'],['add-zone','▭ Vùng'],['add-redoubts','◇ Đồn luỹ'],null,['cam-set','📷 Chốt khung nhìn'],['cam-reset','↺ Khung đã chốt']];
+function renderTools(){
+  $('#tools').innerHTML=TOOLS.map(t=>t?`<button data-mode="${t[0]}" class="${mode===t[0]?'on':''}">${t[1]}</button>`:'<span class="sep"></span>').join('');
+  $('#tools').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const m=b.dataset.mode;
+    if(m==='cam-set'){snapshot();scene().bbox=eng.viewBBox(resolved());changed();toast('Đã chốt khung nhìn cho cảnh '+scene().id);return;}
+    if(m==='cam-reset'){eng.show(idx,false);drawEdit();return;}
+    setMode(mode===m&&m!=='select'?'select':m);
+  });
+}
+const HINT={select:'Kéo đối tượng để di chuyển · kéo nền để xoay bản đồ · lăn chuột để phóng to/thu nhỏ · Delete để xoá · Shift+nhấp vào điểm để xoá điểm',
+  single:'Nhấp lên bản đồ để đặt.',line:'Nhấp từng điểm, nhấp đúp hoặc Enter để kết thúc, Esc để huỷ.',
+  'pick-country':'Nhấp vào một nước hiện đại để thêm/bỏ khỏi lãnh thổ đang chọn. Nhấp lại nút để thoát.'};
+function setMode(m){mode=m;drawing=null;renderTools();drawEdit();
+  const h=m==='select'?HINT.select:m==='pick-country'?HINT['pick-country']:['add-place','add-army','add-battle','add-person'].includes(m)?HINT.single:HINT.line;
+  $('#stMode').innerHTML=`<b>${esc(ADD_LABEL[m]||'Chọn')}</b> — ${esc(h)}`;
+  if(tab==='terr')renderInspector();
+}
+
+/* ---------------- danh sách cảnh ---------------- */
+function renderScenes(){
+  $('#sceneList').innerHTML=story.scenes.map((s,i)=>{const r=eng.resolveScene(s);
+    return `<div class="scene ${i===idx?'on':''}" data-i="${i}"><span class="n">${i+1}</span>${esc(s.heading||s.id)}<span class="y">${esc(r.year||'')}</span>${s.extends?`<span class="ext">↳ bước tiếp của ${esc(s.extends)}</span>`:''}</div>`;}).join('');
+  $('#sceneList').querySelectorAll('.scene').forEach(el=>el.onclick=()=>showScene(+el.dataset.i));
+}
+function sceneOps(){
+  const ids=()=>story.scenes.map(s=>s.id);
+  $('#scNew').onclick=()=>{snapshot();const r=resolved();const s={id:uniqueId('canh-'+(story.scenes.length+1),x=>ids().includes(x)),year:r.year||'',bbox:eng.viewBBox(r),territories:[...(r.territories||[])],narration:''};
+    story.scenes.splice(idx+1,0,s);saveDraft();showScene(idx+1);};
+  $('#scStep').onclick=()=>{snapshot();const cur=scene();const s={id:uniqueId(cur.id+'-buoc',x=>ids().includes(x)),extends:cur.id,narration:''};
+    story.scenes.splice(idx+1,0,s);saveDraft();showScene(idx+1);toast('Cảnh mới kế thừa mọi thứ của "'+cur.id+'" — chỉ cần thêm phần mới.');};
+  $('#scDup').onclick=()=>{snapshot();const c=JSON.parse(JSON.stringify(scene()));c.id=uniqueId(c.id+'-copy',x=>ids().includes(x));story.scenes.splice(idx+1,0,c);saveDraft();showScene(idx+1);};
+  $('#scDel').onclick=()=>{if(story.scenes.length<2)return;const id=scene().id;const kids=story.scenes.filter(s=>s.extends===id);
+    if(!confirm('Xoá cảnh "'+id+'"?'+(kids.length?' Có '+kids.length+' cảnh kế thừa cảnh này — chúng sẽ được tách ra (giữ nguyên nội dung).':'')))return;
+    snapshot();kids.forEach(k=>{const full=eng.resolveScene(k);Object.keys(k).forEach(x=>delete k[x]);Object.assign(k,stripInternal(full));});
+    story.scenes.splice(idx,1);saveDraft();showScene(Math.min(idx,story.scenes.length-1));};
+  $('#scUp').onclick=()=>{if(idx<1)return;snapshot();const s=story.scenes;[s[idx-1],s[idx]]=[s[idx],s[idx-1]];saveDraft();showScene(idx-1);};
+  $('#scDown').onclick=()=>{const s=story.scenes;if(idx>=s.length-1)return;snapshot();[s[idx+1],s[idx]]=[s[idx],s[idx+1]];saveDraft();showScene(idx+1);};
+}
+function stripInternal(o){return JSON.parse(JSON.stringify(o,(k,v)=>k.startsWith('_')?undefined:v));}
+
+/* ---------------- form helpers ---------------- */
+let pane;
+function out(html){pane.insertAdjacentHTML('beforeend',html);return pane.lastElementChild;}
+function field(lbl,val,on,type='text',opts){
+  const id='f'+Math.random().toString(36).slice(2,8);let input;
+  if(type==='select')input=`<select id="${id}">${opts.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${String(val??'')===String(v)?'selected':''}>${esc(t)}</option>`;}).join('')}</select>`;
+  else if(type==='textarea')input=`<textarea id="${id}">${esc(val??'')}</textarea>`;
+  else if(type==='checkbox'){out(`<label class="check"><input type="checkbox" id="${id}" ${val?'checked':''}> ${esc(lbl)}</label>`);$('#'+id).onchange=e=>{snapshot();on(e.target.checked);};return;}
+  else input=`<input id="${id}" type="${type}" value="${esc(val??'')}" ${type==='number'?'step="any"':''}>`;
+  out(`<div><label for="${id}">${esc(lbl)}</label>${input}</div>`);
+  const el=$('#'+id);let snap=false;
+  el.addEventListener(type==='select'||type==='color'?'change':'input',e=>{if(!snap){snapshot();snap=true;}let v=e.target.value;if(type==='number')v=v===''?undefined:+v;on(v);});
+  el.addEventListener('blur',()=>{snap=false;});
+}
+function setOrDel(o,k,v){if(v===''||v===undefined||v===null)delete o[k];else o[k]=v;}
+function btns(list){const d=out('<div class="btns"></div>');list.forEach(([t,f,cls])=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=f;d.appendChild(b);});}
+
+/* ---------------- inspector ---------------- */
+const TABS=[['scene','Cảnh'],['terr','Lãnh thổ'],['fac','Phe'],['ppl','Nhân vật'],['json','JSON']];
+function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;if(tab!=='terr'){shapeSel=null;if(mode.startsWith('draw-')||mode==='pick-country')setMode('select');}renderTabs();renderInspector();drawEdit();});}
+function renderInspector(){
+  pane=$('#pane');pane.innerHTML='';renderTabs();
+  ({scene:paneScene,terr:paneTerr,fac:paneFac,ppl:panePeople,json:paneJson})[tab]();
+}
+function paneScene(){
+  const s=selInfo();
+  if(s){paneObject(s);return;}
+  const sc=scene(), r=resolved();
+  out(`<h3>Cảnh ${idx+1} / ${story.scenes.length}</h3>`);
+  field('Mã cảnh (id)',sc.id,v=>{const old=sc.id;v=String(v).trim()||old;story.scenes.forEach(x=>{if(x.extends===old)x.extends=v;});sc.id=v;saveDraft();renderScenes();});
+  field('Kế thừa từ cảnh (bước tiếp)',sc.extends||'',v=>{setOrDel(sc,'extends',v);changed();},'select',[['','— không —'],...story.scenes.slice(0,idx).map(x=>x.id)]);
+  if(sc.extends)out(`<div class="note">Cảnh này hiện mọi thứ của "${esc(sc.extends)}" cộng thêm những gì bạn thêm ở đây. Các trường để trống sẽ lấy theo cảnh gốc.</div>`);
+  out('<div class="row"></div>');const row=pane.lastElementChild;const keep=pane;pane=row;
+  field('Năm (nhãn dưới)',sc.year??'',v=>{setOrDel(sc,'year',v);changed({keepInspector:true});});
+  field('Tiêu đề góc trái',sc.heading??'',v=>{setOrDel(sc,'heading',v);changed({keepInspector:true});});
+  pane=keep;
+  field('Lời dẫn (voice-over)',sc.narration||'',v=>{sc.narration=v;saveDraft();},'textarea');
+  out('<h3>Lãnh thổ tô màu trong cảnh</h3>');
+  const terrIds=Object.keys(story.territories);
+  if(!terrIds.length)out('<div class="muted">Chưa có lãnh thổ — tạo ở tab "Lãnh thổ".</div>');
+  const cur=r.territories||[];
+  terrIds.forEach(tid=>{const t=story.territories[tid];const on=cur.includes(tid);
+    const el=out(`<label class="check"><input type="checkbox" ${on?'checked':''}><span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(t.label||tid)} <span class="muted">${esc(tid)}</span></label>`);
+    el.querySelector('input').onchange=e=>{snapshot();const list=[...(r.territories||[])];
+      if(e.target.checked)list.push(tid);else list.splice(list.indexOf(tid),1);
+      // giữ thứ tự vẽ theo thứ tự khai báo lãnh thổ
+      sc.territories=terrIds.filter(x=>list.includes(x));changed();};
+  });
+  if(cur.length){out('<h3>Ẩn tên lãnh thổ</h3>');cur.forEach(tid=>{const hid=(r.hideLabels||[]).includes(tid);
+    const el=out(`<label class="check"><input type="checkbox" ${hid?'checked':''}>${esc(story.territories[tid]?.label||tid)}</label>`);
+    el.querySelector('input').onchange=e=>{snapshot();const h=new Set(r.hideLabels||[]);e.target.checked?h.add(tid):h.delete(tid);sc.hideLabels=[...h];if(!sc.hideLabels.length)delete sc.hideLabels;changed();};});}
+  out('<h3>Khung nhìn</h3>');
+  out(`<div class="muted">bbox [tây, nam, đông, bắc]: <b>${esc(JSON.stringify(r.bbox||'(chưa có)'))}</b><br>Kéo nền để xoay, lăn chuột để phóng, rồi bấm "📷 Chốt khung nhìn".</div>`);
+  out('<h3>Thêm vào cảnh</h3><div class="muted">Dùng các nút trên thanh công cụ: địa danh, quân, trận, nhân vật, mũi tên, sông, rừng… Nhấp vào đối tượng trên bản đồ để sửa.</div>');
+}
+const KIND_NAME={places:'Địa danh',armies:'Đạo quân',battles:'Trận đánh',arrows:'Mũi tên',terrain:'Địa hình',people:'Nhân vật',terrLabel:'Tên lãnh thổ'};
+function paneObject(s){
+  const o=s.obj, re=()=>changed({keepInspector:true});
+  out(`<h3>${KIND_NAME[s.kind]||s.kind}</h3>`);
+  if(s.inherited){const ow=ownerOf(o);out(`<div class="note">Đối tượng kế thừa từ cảnh "${esc(ow?ow.sc.id:'?')}". Sửa ở đây sẽ đổi cả ở cảnh gốc.</div>`);}
+  const facOpts=[['','—'],...facIds().map(f=>[f,story.factions[f].name||f])];
+  if(s.kind==='places'){
+    field('Tên',o.name,v=>{o.name=v;re();});
+    field('Biểu tượng',o.type||'city',v=>{o.type=v;re();},'select',[['city','● Thành phố'],['capital','★ Thủ đô'],['fort','✦ Pháo đài'],['none','(chỉ nhãn)']]);
+    field('Vị trí nhãn',o.anchor||'right',v=>{o.anchor=v;re();},'select',[['right','Phải'],['left','Trái'],['top','Trên'],['bottom','Dưới']]);
+  }else if(s.kind==='armies'){
+    field('Phe',o.faction,v=>{o.faction=v;re();},'select',facOpts);
+    out('<div class="row"></div>');const keep=pane;pane=pane.lastElementChild;
+    field('Số token',o.n||1,v=>{setOrDel(o,'n',v);re();},'number');
+    field('Cỡ token',o.size||26,v=>{setOrDel(o,'size',v);re();},'number');
+    field('Đội hình',o.formation||'cluster',v=>{o.formation=v;re();},'select',[['cluster','Cụm'],['line','Hàng'],['arc','Vòng cung']]);
+    field('Góc (độ)',o.angle||0,v=>{setOrDel(o,'angle',v);re();},'number');
+    pane=keep;
+    field('Quân số / nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    field('Vị trí nhãn',o.labelAt||'',v=>{setOrDel(o,'labelAt',v);re();},'select',[['','Trên'],['below','Dưới']]);
+  }else if(s.kind==='battles'){
+    field('Cỡ',o.size||1,v=>{setOrDel(o,'size',v);re();},'number');
+    field('Nhãn (tuỳ chọn)',o.label||'',v=>{setOrDel(o,'label',v);re();});
+  }else if(s.kind==='arrows'){
+    field('Phe (màu)',o.faction||'',v=>{setOrDel(o,'faction',v);re();},'select',facOpts);
+    field('Kiểu',o.style||'solid',v=>{o.style=v;re();},'select',[['solid','Liền — tấn công/hành quân'],['dashed','Nét đứt — rút lui/phản công/kế hoạch']]);
+    field('Nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    out('<div class="row"></div>');const keep=pane;pane=pane.lastElementChild;
+    field('Vị trí nhãn (0–1)',o.labelPos??.3,v=>{setOrDel(o,'labelPos',v);re();},'number');
+    field('Độ dày',o.width||14,v=>{setOrDel(o,'width',v);re();},'number');
+    pane=keep;
+    field('Màu riêng (tuỳ chọn)',o.color||'',v=>{setOrDel(o,'color',v);re();});
+    out('<div class="muted">Kéo chấm trắng để chỉnh điểm, chấm cam để thêm điểm, Shift+nhấp để xoá điểm. Kéo thân mũi tên để dời cả mũi tên.</div>');
+    btns([['Đảo chiều',()=>{snapshot();o.path.reverse();re();}]]);
+  }else if(s.kind==='terrain'){
+    out(`<div class="muted">Loại: <b>${esc(o.type)}</b></div>`);
+    field('Nhãn',o.label||'',v=>{setOrDel(o,'label',v);re();});
+    if(o.type==='river')field('Độ rộng',o.width||11,v=>{setOrDel(o,'width',v);re();},'number');
+    if(o.type==='redoubts')field('Phe',o.faction,v=>{o.faction=v;re();},'select',facOpts);
+    if(o.type==='zone'){field('Màu',o.color||'#ffffff',v=>{o.color=v;re();},'color');field('Độ đậm (0–1)',o.opacity??.25,v=>{setOrDel(o,'opacity',v);re();},'number');}
+  }else if(s.kind==='people'){
+    field('Nhân vật',o.id,v=>{o.id=v;re();},'select',Object.keys(story.people).map(k=>[k,story.people[k].name||k]));
+    field('Hiện thẻ chân dung lớn bên phải',!!o.card,v=>{setOrDel(o,'card',v||undefined);re();},'checkbox');
+    field('Cỡ ảnh hình thoi',o.size||118,v=>{setOrDel(o,'size',v);re();},'number');
+  }else if(s.kind==='terrLabel'){
+    const t=o;field('Tên trên bản đồ',t.label||'',v=>{t.label=v;re();});
+    field('Cỡ chữ',t.labelSize||64,v=>{setOrDel(t,'labelSize',v);re();},'number');
+    field('Hiện biểu tượng cờ',t.emblem!==false,v=>{t.emblem=v?undefined:false;if(v)delete t.emblem;re();},'checkbox');
+    btns([['Sửa lãnh thổ này →',()=>{terrSel=s.tid;tab='terr';sel=null;renderInspector();drawEdit();}]]);
+  }
+  btns([['Xoá (Delete)',deleteSelected,'danger'],['Bỏ chọn',()=>{sel=null;renderInspector();drawEdit();}]]);
+}
+function paneTerr(){
+  const ids=Object.keys(story.territories);
+  out('<h3>Thư viện lãnh thổ</h3>');
+  const list=out('<div class="list"></div>');
+  ids.forEach(id=>{const t=story.territories[id];const d=document.createElement('div');d.className='it'+(id===terrSel?' on':'');
+    d.innerHTML=`<span class="sw" style="background:${esc(eng.colorOf(t.faction))}"></span>${esc(t.label||id)} <span class="muted">${esc(id)}</span>`;
+    d.onclick=()=>{terrSel=id;shapeSel=null;renderInspector();drawEdit();};list.appendChild(d);});
+  btns([['+ Lãnh thổ mới',()=>{snapshot();const id=uniqueId('lanh-tho',x=>story.territories[x]);story.territories[id]={faction:facIds()[0]||'',label:'',countries:[],add:[],remove:[]};terrSel=id;ensureTerrInScene(id);changed({territories:true});}],
+    ['Nhân bản',()=>{if(!terrSel)return;snapshot();const id=uniqueId(terrSel+'-b',x=>story.territories[x]);story.territories[id]=JSON.parse(JSON.stringify(story.territories[terrSel]));terrSel=id;changed({territories:true});}],
+    ['Xoá',()=>{if(!terrSel||!confirm('Xoá lãnh thổ "'+terrSel+'" khỏi thư viện và mọi cảnh?'))return;snapshot();delete story.territories[terrSel];
+      story.scenes.forEach(s=>{['territories','hideLabels'].forEach(k=>{if(s[k])s[k]=s[k].filter(x=>x!==terrSel);});});terrSel=null;shapeSel=null;changed({territories:true});},'danger']]);
+  const t=story.territories[terrSel];if(!t){out('<div class="muted" style="margin-top:12px">Chọn một lãnh thổ để sửa. Lãnh thổ = các nước hiện đại + vùng vẽ thêm − vùng vẽ bớt, tự cắt theo bờ biển.</div>');return;}
+  const re=o=>changed({territories:true,keepInspector:!(o&&o.full)});
+  out('<h3>Thông tin</h3>');
+  field('Mã (id)',terrSel,v=>{v=String(v).trim();if(!v||story.territories[v])return;story.territories[v]=t;delete story.territories[terrSel];
+    story.scenes.forEach(s=>{['territories','hideLabels'].forEach(k=>{if(s[k])s[k]=s[k].map(x=>x===terrSel?v:x);});});terrSel=v;saveDraft();});
+  field('Phe (màu)',t.faction,v=>{t.faction=v;re();},'select',[['','—'],...facIds().map(f=>[f,story.factions[f].name||f])]);
+  field('Tên trên bản đồ',t.label||'',v=>{t.label=v;if(v&&!t.labelAt){const c=d3.geoCentroid({type:'GeometryCollection',geometries:eng.territoryParts(terrSel).fill});t.labelAt=[r3(c[0]),r3(c[1])];}re();});
+  field('Cỡ chữ',t.labelSize||64,v=>{setOrDel(t,'labelSize',v);re();},'number');
+  const inScene=(resolved().territories||[]).includes(terrSel);
+  field('Hiện trong cảnh hiện tại',inScene,v=>{const sc=scene();const list=[...(resolved().territories||[])];if(v)list.push(terrSel);else list.splice(list.indexOf(terrSel),1);sc.territories=Object.keys(story.territories).filter(x=>list.includes(x));re();},'checkbox');
+  out('<div class="muted">Kéo tên lãnh thổ trên bản đồ để đổi vị trí nhãn.</div>');
+  out('<h3>Nước hiện đại ghép vào</h3>');
+  const chips=out('<div class="chips"></div>');
+  (t.countries||[]).forEach((c,i)=>{const el=document.createElement('span');el.className='chip';el.innerHTML=`${esc(c)}<button title="Bỏ">×</button>`;
+    el.querySelector('button').onclick=()=>{snapshot();t.countries.splice(i,1);re({full:true});};chips.appendChild(el);});
+  btns([[mode==='pick-country'?'✓ Xong chọn nước':'🖱 Chọn nước trên bản đồ',()=>setMode(mode==='pick-country'?'select':'pick-country'),mode==='pick-country'?'on':'']]);
+  const shapeList=(k,title,hint)=>{
+    out(`<h3>${title}</h3>`);const L=out('<div class="list"></div>');
+    (t[k]||[]).forEach((r,i)=>{const arr=shapeArr(r);const on=shapeSel&&shapeSel.tid===terrSel&&shapeSel.list===k&&shapeSel.i===i;
+      const d=document.createElement('div');d.className='it'+(on?' on':'');
+      d.innerHTML=`<span style="flex:1">${typeof r==='string'?'🔗 <b>'+esc(r)+'</b> <span class="muted">(dùng chung)</span>':'Đa giác '+(i+1)} <span class="muted">${arr?arr.length:0} điểm</span></span>`+
+        `<button data-a="name" title="Đặt tên để dùng chung cho nhiều lãnh thổ">🔗</button><button data-a="del" class="danger" title="Bỏ khỏi lãnh thổ">×</button>`;
+      d.onclick=e=>{const a=e.target.dataset.a;
+        if(a==='del'){snapshot();t[k].splice(i,1);shapeSel=null;re({full:true});return;}
+        if(a==='name'){const name=prompt('Tên vùng dùng chung (vd INGRIA). Các lãnh thổ khác có thể dùng lại tên này:',typeof r==='string'?r:'');if(!name)return;
+          snapshot();if(typeof r!=='string'){if(story.shapes[name]&&!confirm('Đã có vùng "'+name+'". Dùng vùng có sẵn đó?'))return;if(!story.shapes[name])story.shapes[name]=r;}
+          t[k][i]=name;re({full:true});return;}
+        shapeSel={tid:terrSel,list:k,i};renderInspector();drawEdit();};
+      L.appendChild(d);});
+    const named=Object.keys(story.shapes).filter(n=>!(t[k]||[]).includes(n));
+    const b=[[`✏ ${hint}`,()=>{if(!terrSel)return;setMode(k==='add'?'draw-add':'draw-remove');}]];
+    if(named.length)b.push(['+ Dùng vùng có tên',()=>{const n=prompt('Nhập tên vùng dùng chung:\n'+named.join(', '));if(!n||!story.shapes[n])return;snapshot();(t[k]=t[k]||[]).push(n);re({full:true});}]);
+    btns(b);
+  };
+  shapeList('add','Vùng vẽ thêm (+)','Vẽ vùng thêm');
+  shapeList('remove','Vùng vẽ bớt (−)','Vẽ vùng bớt');
+  if(shapeSel)out('<div class="note">Đang sửa điểm của vùng: kéo chấm trắng, chấm cam để thêm điểm, Shift+nhấp để xoá điểm. Vùng có tên 🔗 được dùng chung — sửa một chỗ, mọi lãnh thổ dùng nó đều đổi.</div>');
+  out('<div class="muted" style="margin-top:10px">Viền vàng nét đứt = vùng của lãnh thổ; viền đỏ = vùng bị trừ. Phần nằm ngoài biển tự bị cắt nên không cần vẽ sát bờ biển.</div>');
+}
+const FLAG_TYPES=[['nordic','Chữ thập Bắc Âu'],['cross','Chữ thập giữa'],['saltire','Chữ X'],['stripes-h','Sọc ngang'],['stripes-v','Sọc dọc'],['circle','Hình tròn'],['star','Ngôi sao'],['crescent','Trăng lưỡi liềm'],['letter','Chữ cái'],['image','Ảnh (huy hiệu)'],['solid','Một màu']];
+const FLAG_PARAMS={nordic:['bg','cross'],cross:['bg','cross'],saltire:['bg','cross'],'stripes-h':['colors'],'stripes-v':['colors'],circle:['bg','fg'],star:['bg','fg'],crescent:['bg','fg'],letter:['bg','fg','text'],image:['src','zoom','bg'],solid:['bg']};
+const PARAM_NAME={bg:'Màu nền',cross:'Màu chữ thập',fg:'Màu hình',colors:'Các màu sọc (cách nhau dấu phẩy)',text:'Chữ',src:'Đường dẫn ảnh (vd images/eagle.png)',zoom:'Phóng ảnh'};
+function paneFac(){
+  out('<h3>Các phe</h3>');const L=out('<div class="list"></div>');
+  const re=()=>changed({territories:true,keepInspector:true});
+  facIds().forEach(id=>{const f=story.factions[id];
+    const d=document.createElement('div');d.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px';
+    L.appendChild(d);const keep=pane;pane=d;
+    out(`<div style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${esc(f.color)}"></span><b style="flex:1">${esc(f.name||id)}</b><span class="muted">${esc(id)}</span></div>`);
+    field('Tên',f.name||'',v=>{f.name=v;saveDraft();});
+    field('Màu lãnh thổ',f.color||'#888888',v=>{f.color=v;re();},'color');
+    f.flag=f.flag||{type:'solid',bg:f.color};
+    field('Kiểu cờ',f.flag.type,v=>{f.flag={type:v,bg:f.flag.bg||'#ffffff',cross:f.flag.cross||'#1f5fae',fg:f.flag.fg||'#d6423a',colors:f.flag.colors||['#ffffff','#d6423a']};
+      Object.keys(f.flag).forEach(k=>{if(k!=='type'&&!(FLAG_PARAMS[v]||[]).includes(k))delete f.flag[k];});changed({territories:true});},'select',FLAG_TYPES);
+    (FLAG_PARAMS[f.flag.type]||[]).forEach(k=>{
+      if(k==='colors')field(PARAM_NAME[k],(f.flag.colors||[]).join(', '),v=>{f.flag.colors=String(v).split(',').map(x=>x.trim()).filter(Boolean);re();});
+      else if(k==='src'||k==='text')field(PARAM_NAME[k],f.flag[k]||'',v=>{f.flag[k]=v;re();});
+      else if(k==='zoom')field(PARAM_NAME[k],f.flag.zoom||1,v=>{setOrDel(f.flag,'zoom',v);re();},'number');
+      else field(PARAM_NAME[k],f.flag[k]||'#ffffff',v=>{f.flag[k]=v;re();},'color');
+    });
+    btns([['Xoá phe',()=>{if(!confirm('Xoá phe "'+id+'"?'))return;snapshot();delete story.factions[id];changed({territories:true});},'danger']]);
+    pane=keep;
+  });
+  btns([['+ Phe mới',()=>{const id=prompt('Mã phe (không dấu, vd: dai-viet, mongol):');if(!id||story.factions[id])return;snapshot();story.factions[id]={name:id,color:'#3f9a54',flag:{type:'stripes-h',colors:['#ffffff','#3f9a54']}};changed();}]]);
+  out('<div class="muted" style="margin-top:8px">Gợi ý màu dễ phân biệt trên nền tối: đỏ #d6423a, xanh #2f6bc8, cam #e3932f, tím #9a5cc6, xanh lá #3f9a54, vàng #d8b23a, ngọc #2aa198, nâu #9c6b3f.</div>');
+}
+function panePeople(){
+  out('<h3>Danh nhân</h3>');
+  const re=()=>changed({keepInspector:true});
+  Object.keys(story.people).forEach(id=>{const p=story.people[id];
+    const d=document.createElement('div');d.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px';pane.appendChild(d);const keep=pane;pane=d;
+    out(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(p.name||id)}</b><span class="muted">${esc(id)}</span></div>`);
+    field('Tên hiển thị',p.name||'',v=>{p.name=v;re();});
+    field('Năm (sinh–mất hoặc trị vì)',p.years||'',v=>{setOrDel(p,'years',v);re();});
+    field('Phe',p.faction||'',v=>{setOrDel(p,'faction',v);re();},'select',[['','—'],...facIds()]);
+    field('Ảnh (đường dẫn trong thư mục câu chuyện, vd images/ten.jpg)',p.image||'',v=>{setOrDel(p,'image',v);re();renderInspector();});
+    field('Credit (tác giả – giấy phép)',p.credit||'',v=>{setOrDel(p,'credit',v);re();});
+    if(p.image)out(`<img class="thumb" src="${esc(eng.url(p.image))}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'muted',textContent:'(không tải được ảnh — kiểm tra đường dẫn)'}))">`);
+    btns([['Xoá',()=>{if(!confirm('Xoá nhân vật "'+id+'"?'))return;snapshot();delete story.people[id];story.scenes.forEach(s=>{if(s.people)s.people=s.people.filter(x=>x.id!==id);});changed();},'danger']]);
+    pane=keep;});
+  btns([['+ Nhân vật mới',()=>{const id=prompt('Mã nhân vật (không dấu, vd: tran-hung-dao):');if(!id||story.people[id])return;snapshot();story.people[id]={name:id,years:'',faction:facIds()[0]||''};changed();}]]);
+  out('<div class="muted" style="margin-top:8px">Ảnh chân dung: đặt file vào thư mục <b>images/</b> của câu chuyện trong repo. Claude có thể tải tranh Public domain từ Wikimedia Commons kèm credit.</div>');
+}
+function paneJson(){
+  out('<h3>Toàn bộ story.json</h3><div class="muted">Sửa trực tiếp rồi bấm Áp dụng. Dùng khi cần thay đổi hàng loạt.</div>');
+  const ta=out(`<textarea style="min-height:60vh;font:12px/1.4 ui-monospace,monospace">${esc(formatStory(story))}</textarea>`);
+  btns([['Áp dụng',()=>{try{const s=normalize(JSON.parse(ta.value));snapshot();story=s;eng.setStory(story);idx=Math.min(idx,story.scenes.length-1);sel=null;eng.show(idx,false);renderAll();saveDraft();toast('Đã áp dụng.');}catch(e){alert('JSON lỗi: '+e.message);}},'primary']]);
+}
+function renderAll(){renderTools();renderScenes();renderInspector();updateUndo();setMode(mode);}
+
+/* ---------------- xem thử ---------------- */
+function stopPlay(){clearTimeout(playTimer);playTimer=null;$('#btnPlayAll').classList.remove('on');eng.show(idx,false);drawEdit();}
+function playFrom(i,all){
+  eng.editLayer.selectAll('*').remove();
+  if(i>0&&!playTimer)eng.show(i-1,false);
+  eng.show(i,true);idx=i;renderScenes();
+  playTimer=setTimeout(()=>{if(all&&i<story.scenes.length-1)playFrom(i+1,true);else stopPlay();},(story.holdSeconds||7)*1000);
+}
+
+/* ---------------- toast ---------------- */
+let toastT;function toast(msg){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t);}t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,2600);}
+
+/* ---------------- khởi động ---------------- */
+async function init(){
+  await document.fonts.load("italic 800 40px 'Be Vietnam Pro'");await document.fonts.load("800 40px 'Be Vietnam Pro'");
+  eng=MapEngine.create($('#stage'),{story:blankStory(),editable:true});
+  eng.onRedraw=()=>{if(!drag||drag.type==='pan')drawEdit();};
+  fit();addEventListener('resize',fit);new ResizeObserver(fit).observe($('#viewport'));
+  const st=$('#stage');
+  st.addEventListener('pointerdown',onDown);st.addEventListener('pointermove',onMove);st.addEventListener('pointerup',onUp);st.addEventListener('pointercancel',onUp);
+  st.addEventListener('wheel',onWheel,{passive:false});st.addEventListener('dblclick',onDbl);
+  addEventListener('keydown',e=>{
+    const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!typing){e.preventDefault();e.shiftKey?doRedo():doUndo();return;}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'&&!typing){e.preventDefault();doRedo();return;}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('#btnSave').click();return;}
+    if(typing)return;
+    if(e.key==='Escape'){if(playTimer)stopPlay();else if(drawing){drawing=null;drawEdit();}else if(mode!=='select')setMode('select');else{sel=null;shapeSel=null;renderInspector();drawEdit();}}
+    if(e.key==='Enter'&&drawing)finishDrawing();
+    if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();deleteSelected();}
+    if(e.key==='PageDown')showScene(idx+1); if(e.key==='PageUp')showScene(idx-1);
+  });
+  $('#btnUndo').onclick=doUndo;$('#btnRedo').onclick=doRedo;
+  $('#btnSave').onclick=()=>{download('story.json',formatStory(story));toast('Đã tải story.json — đưa file này vào thư mục câu chuyện trong repo (hoặc gửi cho Claude).');};
+  $('#btnOpen').onclick=()=>$('#fileInput').click();
+  $('#fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());loadStory(s,'local:'+f.name,base);toast('Đã mở '+f.name+'. Ảnh được tìm theo thư mục câu chuyện đang chọn.');}catch(err){alert('Không đọc được file: '+err.message);}e.target.value='';};
+  $('#btnNew').onclick=()=>{if(!confirm('Tạo câu chuyện mới? (Câu chuyện hiện tại vẫn còn bản nháp trong trình duyệt.)'))return;loadStory(blankStory(),'local:new','',{skipDraft:true});};
+  $('#btnPlayScene').onclick=()=>{if(playTimer){stopPlay();return;}playFrom(idx,false);};
+  $('#btnPlayAll').onclick=()=>{if(playTimer){stopPlay();return;}$('#btnPlayAll').classList.add('on');playFrom(idx,true);};
+  $('#btnPlayer').onclick=()=>{if(!storyPath||storyPath.startsWith('local:')){toast('Trình chiếu mở câu chuyện trong repo. Hãy lưu file vào repo trước.');return;}open('player.html?story='+encodeURIComponent(storyPath)+'#'+(idx+1),'_blank');};
+  sceneOps();
+  let list=[];try{list=await (await fetch('stories/index.json',{cache:'no-store'})).json();}catch(e){}
+  const pick=$('#storyPick');pick.innerHTML=list.map(s=>`<option value="${esc(s.path)}">${esc(s.title)}</option>`).join('')+'<option value="">— câu chuyện đang mở —</option>';
+  pick.onchange=()=>{if(pick.value)loadFromRepo(pick.value);};
+  const q=new URLSearchParams(location.search).get('story');
+  if(q)loadFromRepo(q); else if(list[0])loadFromRepo(list[0].path); else loadStory(blankStory(),'local:new','');
+}
+init();
+})();

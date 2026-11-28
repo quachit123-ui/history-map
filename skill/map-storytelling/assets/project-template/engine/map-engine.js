@@ -1,0 +1,396 @@
+/* =====================================================================
+   Map engine — vẽ một "story" thành khung hình bản đồ 1920x1080.
+   Dùng chung cho player.html (xuất ảnh/video) và Studio (index.html, chỉnh sửa).
+   Cần: d3, topojson-client, lib/world-50m.js (WORLD_TOPO), lib/lakes.js (WORLD_LAKES).
+   Toạ độ luôn là [lon, lat].
+   ===================================================================== */
+(function(){
+const W=1920,H=1080;
+const topo=window.WORLD_TOPO;
+const countries=topojson.feature(topo,topo.objects.countries).features;
+const byName=new Map(countries.map(f=>[f.properties.name,f]));
+const land=topojson.merge(topo,topo.objects.countries.geometries);
+function fixWinding(g){if(g.type==='Polygon')return d3.geoArea(g)>2*Math.PI?{type:'Polygon',coordinates:g.coordinates.map(r=>r.slice().reverse())}:g;
+  return {type:'MultiPolygon',coordinates:g.coordinates.map(c=>fixWinding({type:'Polygon',coordinates:c}).coordinates)};}
+function close(r){const a=r.slice();const f=a[0],l=a[a.length-1];if(f[0]!==l[0]||f[1]!==l[1])a.push(f);return a;}
+function smallPoly(r){return fixWinding({type:'Polygon',coordinates:[close(r)]});}
+const worldLakes=((window.WORLD_LAKES&&WORLD_LAKES.geometries)||[]).map(fixWinding);
+const LISTS=['places','arrows','battles','armies','terrain'];
+const CLUSTER=[[0,0],[1,0],[.5,.87],[-.5,.87],[-1,0],[-.5,-.87],[.5,-.87],[1.5,.87],[-1.5,.87],[2,0]];
+const initials=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function create(container,opts){
+  opts=opts||{};
+  let S=opts.story||{scenes:[]};
+  const STATIC=!!opts.static, EDIT=!!opts.editable;
+  let base=opts.base||'';
+  const url=p=>!p?p:(/^(https?:|data:|blob:|\/)/.test(p)?p:base+p);
+  const F=()=>S.factions||{}, T=()=>S.territories||{}, PEOPLE=()=>S.people||{};
+  const shapeOf=r=>typeof r==='string'?((S.shapes||{})[r]||null):r;
+
+  container.classList.add('ms-stage'); if(STATIC)container.classList.add('ms-static'); if(EDIT)container.classList.add('ms-edit');
+  container.innerHTML='<svg class="ms-map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg><div class="ms-heading"></div><div class="ms-card"></div><div class="ms-year"></div>';
+  const svg=d3.select(container).select('svg');
+  const elHeading=container.querySelector('.ms-heading'), elCard=container.querySelector('.ms-card'), elYear=container.querySelector('.ms-year');
+  const proj=d3.geoOrthographic().clipAngle(90).precision(.4);
+  const path=d3.geoPath(proj);
+  let uid=0; const nid=p=>'ms'+p+(++uid);
+  const U=nid('u'); // unique prefix for ids in this engine
+  const id=n=>U+n;
+
+  svg.append('defs').html(`
+   <filter id="${id('edge')}" x="-3%" y="-3%" width="106%" height="106%">
+     <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/>
+     <feFlood flood-color="#efe3c8"/><feComposite in2="d" operator="in" result="c"/>
+     <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+   </filter>
+   <filter id="${id('halo')}" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000" flood-opacity=".55"/></filter>
+   <filter id="${id('shadow')}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity=".6"/></filter>
+   <filter id="${id('tshadow')}" x="-20%" y="-50%" width="140%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#000" flood-opacity=".75"/></filter>
+   <filter id="${id('glow')}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
+   <clipPath id="${id('landClip')}"><path class="landClipPath"/></clipPath>
+   <mask id="${id('landMask')}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><path class="landMaskPath" fill="#fff"/></mask>
+   <radialGradient id="${id('boom')}" r="0.6"><stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#f7c236"/><stop offset="1" stop-color="#c9781a"/></radialGradient>
+   <pattern id="${id('trees')}" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#24452b"/><circle cx="6" cy="7" r="5" fill="#3d6b43"/><circle cx="17" cy="17" r="5" fill="#3d6b43"/></pattern>
+   <pattern id="${id('marsh')}" width="26" height="14" patternUnits="userSpaceOnUse"><rect width="26" height="14" fill="#3b5257"/><path d="M3 9h9M15 4h8" stroke="#9fc3c4" stroke-width="2"/></pattern>
+   <radialGradient id="${id('vign')}" r="0.75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>`);
+  const ref=n=>`url(#${id(n)})`;
+
+  svg.append('rect').attr('width',W).attr('height',H).attr('fill','var(--sea)');
+  const gLand=svg.append('path').attr('fill','var(--land)').attr('stroke','var(--coast)').attr('stroke-width',1.2);
+  const gTerr=svg.append('g').attr('filter',ref('halo')).append('g').attr('clip-path',ref('landClip'));
+  const gLakes=svg.append('path').attr('fill','var(--sea)').attr('stroke','#efe3c855').attr('stroke-width',1.5);
+  // Relief texture (decorative): rendered once as an image, masked to land
+  const reliefSVG=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><filter id="r" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.0045" numOctaves="6" seed="11" result="n"/><feDiffuseLighting in="n" surfaceScale="5.5" lighting-color="#fff" diffuseConstant="1.1"><feDistantLight azimuth="300" elevation="42"/></feDiffuseLighting></filter><rect width="100%" height="100%" filter="url(#r)"/></svg>`;
+  svg.append('image').attr('href',URL.createObjectURL(new Blob([reliefSVG],{type:'image/svg+xml'})))
+    .attr('width',W).attr('height',H).attr('mask',ref('landMask')).style('mix-blend-mode','soft-light').attr('opacity',.85).attr('pointer-events','none');
+  svg.append('rect').attr('width',W).attr('height',H).attr('fill',ref('vign')).attr('pointer-events','none');
+  const gTerrain=svg.append('g'), gArrows=svg.append('g'), gPlaces=svg.append('g'), gTerrLabels=svg.append('g'), gBattles=svg.append('g'), gArmies=svg.append('g'), gPeople=svg.append('g');
+  const OVER=[gTerrain,gArrows,gPlaces,gTerrLabels,gBattles,gArmies,gPeople];
+  const gEdit=svg.append('g').attr('class','ms-edit-layer');
+
+  /* ---------- geometry ---------- */
+  let geomCache={};
+  function territoryParts(tid){
+    if(geomCache[tid])return geomCache[tid];
+    const t=T()[tid]; if(!t){console.warn('Unknown territory',tid);return {fill:[],rem:[]};}
+    const fill=[];
+    (t.countries||[]).forEach(n=>{const f=byName.get(n); if(!f)console.warn('Không tìm thấy nước:',n); else fill.push(f.geometry);});
+    (t.add||[]).map(shapeOf).filter(r=>r&&r.length>2).forEach(r=>fill.push(smallPoly(r)));
+    return geomCache[tid]={fill,rem:(t.remove||[]).map(shapeOf).filter(r=>r&&r.length>2).map(smallPoly)};
+  }
+
+  /* ---------- camera ---------- */
+  let cam=null;
+  function extentFor(scene){const card=(scene.people||[]).some(p=>p.card);return card?[[70,70],[W-560-70-50,H-150]]:[[90,80],[W-90,H-150]];}
+  function cameraFor(scene){
+    const b=scene.bbox||[-180,-60,180,80];
+    let cl=(b[0]+b[2])/2; if(b[2]<b[0])cl+=180;
+    const cLat=(b[1]+b[3])/2, pts=[];
+    for(let i=0;i<=20;i++){const t=i/20;const lo=b[0]+(b[2]-b[0])*t,la=b[1]+(b[3]-b[1])*t;pts.push([lo,b[1]],[lo,b[3]],[b[0],la],[b[2],la]);}
+    const p=d3.geoOrthographic().clipAngle(90).rotate([-cl,-cLat]).fitExtent(extentFor(scene),{type:'MultiPoint',coordinates:pts});
+    return {lon:cl,lat:cLat,scale:p.scale(),tx:p.translate()[0],ty:p.translate()[1]};
+  }
+  function setCam(c){cam=c;proj.rotate([-c.lon,-c.lat]).scale(c.scale).translate([c.tx,c.ty]);}
+  function lerpCam(a,b,t){let dl=b.lon-a.lon; if(dl>180)dl-=360; if(dl<-180)dl+=360;
+    return {lon:a.lon+dl*t,lat:a.lat+(b.lat-a.lat)*t,scale:a.scale*Math.pow(b.scale/a.scale,t),tx:a.tx+(b.tx-a.tx)*t,ty:a.ty+(b.ty-a.ty)*t};}
+  const visible=ll=>ll&&d3.geoDistance(ll,[cam.lon,cam.lat])<Math.PI/2-0.02;
+  // bbox [w,s,e,n] covering what the current camera shows inside the scene's framing extent
+  function viewBBox(scene){
+    const [[x0,y0],[x1,y1]]=extentFor(scene||{}), pts=[];
+    for(let i=0;i<=8;i++){const t=i/8;pts.push([x0+(x1-x0)*t,y0],[x0+(x1-x0)*t,y1],[x0,y0+(y1-y0)*t],[x1,y0+(y1-y0)*t]);}
+    const ll=pts.map(p=>proj.invert(p)).filter(Boolean);
+    const r=v=>Math.round(v*1000)/1000;
+    return [r(d3.min(ll,d=>d[0])),r(d3.min(ll,d=>d[1])),r(d3.max(ll,d=>d[0])),r(d3.max(ll,d=>d[1]))];
+  }
+
+  /* ---------- flags ---------- */
+  function drawFlag(g,flag,s){
+    flag=flag||{type:'solid',bg:'#888'};const h=s/2;
+    const R=(x,y,w,hh,c)=>g.append('rect').attr('x',x).attr('y',y).attr('width',w).attr('height',hh).attr('fill',c);
+    const cols=v=>Array.isArray(v)?v:String(v||'#fff,#888').split(',').map(x=>x.trim());
+    switch(flag.type){
+      case 'image': {const z=flag.zoom||1;R(-h,-h,s,s,flag.bg||'#ddd'); g.append('image').attr('href',url(flag.src)).attr('x',-h*z).attr('y',-h*z).attr('width',s*z).attr('height',s*z).attr('preserveAspectRatio','xMidYMid slice'); break;}
+      case 'stripes-h': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h,-h+i*s/c.length,s,s/c.length+.5,col));break;}
+      case 'stripes-v': {const c=cols(flag.colors);c.forEach((col,i)=>R(-h+i*s/c.length,-h,s/c.length+.5,s,col));break;}
+      case 'nordic': R(-h,-h,s,s,flag.bg); R(-h,-s*.1,s,s*.2,flag.cross); R(-s*.22,-h,s*.2,s,flag.cross); break;
+      case 'cross': R(-h,-h,s,s,flag.bg); R(-h,-s*.1,s,s*.2,flag.cross); R(-s*.1,-h,s*.2,s,flag.cross); break;
+      case 'saltire': R(-h,-h,s,s,flag.bg); g.append('path').attr('d',`M${-h},${-h}L${h},${h}M${h},${-h}L${-h},${h}`).attr('stroke',flag.cross).attr('stroke-width',s*.2); break;
+      case 'circle': R(-h,-h,s,s,flag.bg); g.append('circle').attr('r',s*.24).attr('fill',flag.fg); break;
+      case 'star': R(-h,-h,s,s,flag.bg); g.append('path').attr('d',d3.symbol(d3.symbolStar,s*s*.18)()).attr('fill',flag.fg); break;
+      case 'crescent': R(-h,-h,s,s,flag.bg); g.append('circle').attr('r',s*.26).attr('cx',-s*.04).attr('fill',flag.fg); g.append('circle').attr('r',s*.21).attr('cx',s*.04).attr('fill',flag.bg); break;
+      case 'letter': R(-h,-h,s,s,flag.bg); g.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.55).attr('fill',flag.fg||'#fff').text(flag.text||''); break;
+      default: R(-h,-h,s,s,flag.bg||'#888');
+    }
+  }
+  const flagOf=fid=>(F()[fid]&&F()[fid].flag)||{type:'solid',bg:(F()[fid]&&F()[fid].color)||'#888'};
+  const colorOf=fid=>(F()[fid]&&F()[fid].color)||'#888';
+
+  /* ---------- overlays (screen space; repositioned every frame) ---------- */
+  let items=[], arrowsList=[], terrainList=[], refs=new Map(), ANIM=false;
+  const srcOf=x=>x._src||x;
+  function place(sel,at,refKey,obj){items.push({sel,at:()=>srcOf(obj)[refKey==='terr'?'labelAt':'at']});return sel;}
+  function tag(sel,key,obj,extra){if(EDIT){sel.attr('data-ref',key);refs.set(key,{obj:srcOf(obj),inherited:!!obj._inherited,...(extra||{})});}return sel;}
+  function positionAll(){
+    items.forEach(it=>{const at=it.at();const p=at&&proj(at);const ok=p&&visible(at);
+      it.sel.style('display',ok?null:'none'); if(ok) it.sel.attr('transform',`translate(${p[0]},${p[1]})`);});
+    arrowsList.forEach(a=>a.update()); terrainList.forEach(f=>f());
+  }
+  function pop(sel,delay,it){ if(!ANIM||(it&&it._inherited))return; sel.select('.popper').attr('transform','scale(0)').transition().delay(delay).duration(450).ease(d3.easeBackOut.overshoot(1.6)).attr('transform','scale(1)'); }
+  function token(g,fid,r,flag){
+    const cid=nid('tc');
+    g.append('clipPath').attr('id',cid).append('circle').attr('r',r);
+    g.append('circle').attr('r',r+4).attr('fill','#efe3c8').attr('filter',ref('shadow'));
+    g.append('circle').attr('r',r+1.5).attr('fill',colorOf(fid));
+    drawFlag(g.append('g').attr('clip-path',`url(#${cid})`),flag||flagOf(fid),r*2);
+  }
+  function labelBox(g,text,cls,x,y,anchor){
+    const t=g.append('text').attr('class',cls).text(text);
+    const bb=t.node().getBBox(), px=14, py=6, w=bb.width+px*2, h=Math.max(bb.height,30)+py*2;
+    let bx=x, by=y-h/2; if(anchor==='left')bx=x-w; else if(anchor==='middle')bx=x-w/2;
+    if(anchor==='top'){bx=x-w/2;by=y-h;} if(anchor==='bottom'){bx=x-w/2;by=y;}
+    g.insert('rect','text').attr('x',bx).attr('y',by).attr('width',w).attr('height',h).attr('rx',3).attr('fill','#fff').attr('filter',ref('shadow'));
+    t.attr('x',bx+px).attr('y',by+h/2).attr('text-anchor','start');
+  }
+  function placeIcon(g,type){
+    if(type==='fort'){
+      const pts=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?13:22;pts.push([Math.cos(a)*r,Math.sin(a)*r]);}
+      g.append('path').attr('d','M'+pts.join('L')+'Z').attr('fill','#c99a4b').attr('stroke','#3d2a0c').attr('stroke-width',3).attr('stroke-linejoin','round').attr('filter',ref('shadow'));
+      g.append('path').attr('d',d3.symbol(d3.symbolSquare,70)()).attr('fill','#f3e3c0').attr('stroke','#3d2a0c').attr('stroke-width',2);
+    }else if(type==='capital'){
+      g.append('circle').attr('r',14).attr('fill','#fff').attr('stroke','#111').attr('stroke-width',3).attr('filter',ref('shadow'));
+      g.append('path').attr('d',d3.symbol(d3.symbolStar,150)()).attr('fill','#111');
+    }else if(type!=='none'){
+      g.append('circle').attr('r',8).attr('fill','#fff').attr('stroke','#111').attr('stroke-width',3).attr('filter',ref('shadow'));
+    }else if(EDIT){ g.append('circle').attr('r',10).attr('fill','transparent'); }
+  }
+  function buildPlaces(list){
+    (list||[]).forEach((p,i)=>{
+      const g=tag(place(gPlaces.append('g'),p.at,'at',p),'places:'+i,p); const inner=g.append('g').attr('class','popper');
+      placeIcon(inner,p.type||'city');
+      const off=p.type==='fort'?32:p.type==='capital'?24:18, a=p.anchor||'right';
+      const pos={right:[off,0],left:[-off,0],top:[0,-off],bottom:[0,off]}[a]||[off,0];
+      if(p.name) labelBox(inner,p.name,'place-text',pos[0],pos[1],a);
+      pop(g,300+i*90,p);
+    });
+  }
+  function buildArmies(list){
+    (list||[]).forEach((a,i)=>{
+      const g=tag(place(gArmies.append('g'),a.at,'at',a),'armies:'+i,a); const inner=g.append('g').attr('class','popper');
+      const r=+a.size||26, n=Math.max(1,Math.min(12,+a.n||1)), gap=r*2.25, ang=(+a.angle||0)*Math.PI/180, offs=[];
+      for(let k=0;k<n;k++){
+        if(a.formation==='line'){const t=(k-(n-1)/2)*gap;offs.push([Math.cos(ang)*t,Math.sin(ang)*t]);}
+        else if(a.formation==='arc'){const span=Math.min(Math.PI*1.1,(n-1)*0.42),t=n>1?-span/2+span*k/(n-1):0,R=gap*n/2.2;offs.push([Math.cos(ang+t)*R-Math.cos(ang)*R,Math.sin(ang+t)*R-Math.sin(ang)*R]);}
+        else {const c=CLUSTER[k%CLUSTER.length];offs.push([c[0]*gap,c[1]*gap]);}
+      }
+      offs.forEach((o,k)=>{const t=inner.append('g').attr('transform',`translate(${o})`);token(t,a.faction,r,a.flag);
+        if(ANIM&&!a._inherited)t.attr('opacity',0).transition().delay(500+i*200+k*90).duration(300).attr('opacity',1);});
+      if(a.label){const ys=offs.map(o=>o[1]),xs=offs.map(o=>o[0]);
+        const lp=a.labelAt==='below'?[d3.mean(xs),d3.max(ys)+r+14,'bottom']:[d3.mean(xs),d3.min(ys)-r-14,'top'];
+        labelBox(inner,a.label,'count-text',lp[0],lp[1],lp[2]);}
+    });
+  }
+  function buildBattles(list){
+    (list||[]).forEach((b,i)=>{
+      const g=tag(place(gBattles.append('g'),b.at,'at',b),'battles:'+i,b); const inner=g.append('g').attr('class','popper');
+      const s=(+b.size||1),pts=[];for(let k=0;k<24;k++){const a=k*Math.PI/12,r=(k%2?17:34)*s*(k%4===0?1.15:1);pts.push([Math.cos(a)*r,Math.sin(a)*r]);}
+      inner.append('circle').attr('r',38*s).attr('fill','#ffb020').attr('opacity',.55).attr('filter',ref('glow'));
+      inner.append('path').attr('d','M'+pts.join('L')+'Z').attr('fill',ref('boom')).attr('stroke','#5a3608').attr('stroke-width',2.5);
+      if(b.label) labelBox(inner,b.label,'place-text',0,-46*s,'top');
+      pop(g,900+i*150,b);
+      if(ANIM&&!b._inherited) inner.select('circle').transition().delay(1400).duration(900).attr('opacity',.9).transition().duration(900).attr('opacity',.55);
+    });
+  }
+  const curve=d3.line().curve(d3.curveCatmullRom.alpha(.5));
+  function buildTerrain(list){
+    (list||[]).forEach((t,i)=>{
+      const g=tag(gTerrain.append('g'),'terrain:'+i,t,{kind:'terrain'}), src=srcOf(t);
+      if(t.type==='river'){
+        const a=g.append('path').attr('fill','none').attr('stroke','#efe3c8').attr('stroke-opacity',.55).attr('stroke-linecap','round');
+        const b=g.append('path').attr('fill','none').attr('stroke','#0d1016').attr('stroke-linecap','round');
+        const w=+t.width||11, lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').attr('fill','#bcd3e6').text(t.label):null;
+        terrainList.push(()=>{const pts=(src.path||[]).map(proj);if(pts.length<2||pts.some(p=>!p))return;const d=curve(pts);a.attr('d',d).attr('stroke-width',w+5);b.attr('d',d).attr('stroke-width',w);
+          if(lbl){const n=b.node(),m=n.getPointAtLength(n.getTotalLength()*(t.labelPos??.5));lbl.attr('x',m.x+14).attr('y',m.y).style('text-anchor','start');}});
+      }else if(t.type==='redoubts'){
+        terrainList.push(()=>{g.selectAll('*').remove();(src.points||src.path||[]).forEach(p=>{const q=proj(p);if(!q)return;g.append('rect').attr('x',q[0]-13).attr('y',q[1]-13).attr('width',26).attr('height',26).attr('transform',`rotate(45 ${q[0]} ${q[1]})`)
+          .attr('fill',colorOf(t.faction)).attr('stroke','#efe3c8').attr('stroke-width',3).attr('filter',ref('shadow'));});});
+      }else{
+        const fill=t.type==='forest'?ref('trees'):t.type==='marsh'?ref('marsh'):(t.color||'#ffffff');
+        const a=g.append('path').attr('fill',fill).attr('fill-opacity',t.type==='zone'?(t.opacity??.25):.9).attr('stroke',t.type==='zone'?(t.color||'#fff'):'#0d1016')
+          .attr('stroke-width',t.type==='zone'?3:2).attr('stroke-dasharray',t.type==='zone'?'10 7':null).attr('stroke-opacity',.7);
+        const lbl=t.label?g.append('text').attr('class','arrow-label').style('font-size','24px').text(t.label):null;
+        terrainList.push(()=>{const ar=src.area||[];if(ar.length<3)return;a.attr('d',path(smallPoly(ar)));if(lbl){const c=proj(d3.geoCentroid(smallPoly(ar)));if(c)lbl.attr('x',c[0]).attr('y',c[1]);}});
+      }
+    });
+  }
+  function buildArrows(list){
+    (list||[]).forEach((a,i)=>{
+      const src=srcOf(a), col=a.color||colorOf(a.faction), w=+a.width||14, g=tag(gArrows.append('g'),'arrows:'+i,a,{kind:'arrow'});
+      const under=g.append('path').attr('fill','none').attr('stroke','#07090c').attr('stroke-opacity',.85).attr('stroke-width',w+8).attr('stroke-linecap','round').attr('stroke-linejoin','round');
+      const body=g.append('path').attr('fill','none').attr('stroke',col).attr('stroke-width',w).attr('stroke-linecap','round').attr('stroke-linejoin','round');
+      const head=g.append('path').attr('fill',col).attr('stroke','#07090c').attr('stroke-width',4).attr('stroke-linejoin','round');
+      const lbl=a.label?g.append('text').attr('class','arrow-label').text(a.label):null;
+      const anim=ANIM&&!a._inherited;
+      const obj={drawn:!anim,update(){
+        const P=src.path||[];const pts=P.map(p=>visible(p)?proj(p):null); if(pts.length<2||pts.some(p=>!p)){g.style('display','none');return;} g.style('display',null);
+        const d=curve(pts); body.attr('d',d); under.attr('d',d);
+        const n=body.node(), L=n.getTotalLength(), hl=w*2.4, e=n.getPointAtLength(L), b=n.getPointAtLength(Math.max(0,L-hl));
+        const ang=Math.atan2(e.y-b.y,e.x-b.x), hw=w*1.6, bx=e.x-Math.cos(ang)*hl, by=e.y-Math.sin(ang)*hl, nx=-Math.sin(ang), ny=Math.cos(ang);
+        head.attr('d',`M${e.x},${e.y}L${bx+nx*hw},${by+ny*hw}L${bx-nx*hw},${by-ny*hw}Z`);
+        const vis=Math.max(0,L-hl+2);
+        if(a.style==='dashed'){const dash=`${w*1.4} ${w*1.1}`;body.attr('stroke-dasharray',dash);under.attr('stroke-dasharray',dash).attr('stroke-linecap','butt');}
+        else if(obj.drawn){body.attr('stroke-dasharray',`${vis} ${L+50}`);under.attr('stroke-dasharray',`${vis} ${L+50}`);}
+        if(lbl){const m=n.getPointAtLength(L*(a.labelPos??.3));lbl.attr('x',m.x).attr('y',m.y-w-14);}
+        obj.L=L;obj.vis=vis;
+      }};
+      arrowsList.push(obj);
+      if(anim){
+        g.attr('opacity',0);
+        obj.start=()=>{obj.update(); g.attr('opacity',1); head.attr('opacity',0); if(lbl)lbl.attr('opacity',0);
+          const dl=1000+i*450;
+          if(a.style==='dashed'){g.attr('opacity',0).transition().delay(dl).duration(700).attr('opacity',1);head.attr('opacity',1);if(lbl)lbl.attr('opacity',1);obj.drawn=true;return;}
+          [body,under].forEach(s=>s.attr('stroke-dasharray',`0 ${obj.L+50}`).transition().delay(dl).duration(1300).ease(d3.easeSinInOut)
+            .attrTween('stroke-dasharray',()=>t=>`${obj.vis*t} ${obj.L+50}`));
+          head.transition().delay(dl+1250).duration(250).attr('opacity',1);
+          if(lbl)lbl.transition().delay(dl+600).duration(500).attr('opacity',1);
+          setTimeout(()=>{obj.drawn=true;},dl+1350);
+        };
+      }
+    });
+  }
+  function buildPeople(list){
+    let card=null;
+    (list||[]).forEach((p,i)=>{
+      const P=PEOPLE()[p.id]||{name:p.id}; if(p.card&&!card)card=P;
+      if(!p.at)return;
+      const g=tag(place(gPeople.append('g'),p.at,'at',p),'people:'+i,p); const inner=g.append('g').attr('class','popper');
+      const s=+p.size||118, h=s/2, cid=nid('pc');
+      inner.append('clipPath').attr('id',cid).append('rect').attr('x',-h).attr('y',-h).attr('width',s).attr('height',s).attr('transform','rotate(45)');
+      inner.append('rect').attr('x',-h-7).attr('y',-h-7).attr('width',s+14).attr('height',s+14).attr('transform','rotate(45)').attr('fill','#f4ede2').attr('filter',ref('shadow'));
+      const c=inner.append('g').attr('clip-path',`url(#${cid})`);
+      c.append('rect').attr('x',-s).attr('y',-s).attr('width',s*2).attr('height',s*2).attr('fill',colorOf(P.faction));
+      c.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-weight',800).attr('font-size',s*.42).attr('fill','#fffc').text(initials(P.name));
+      if(P.image) c.append('image').attr('href',url(P.image)).attr('x',-s*.72).attr('y',-s*.72).attr('width',s*1.44).attr('height',s*1.44).attr('preserveAspectRatio','xMidYMin slice')
+        .on('error',function(){d3.select(this).remove();});
+      pop(g,700+i*150,p);
+    });
+    if(card){
+      elCard.innerHTML=`<div class="ph" style="background:linear-gradient(160deg,${colorOf(card.faction)},#111)">${esc(initials(card.name))}</div>`+
+        (card.image?`<img src="${esc(url(card.image))}" alt="" onerror="this.remove()">`:'')+
+        `<div class="fade"></div>${card.credit?`<div class="credit">${esc(card.credit)}</div>`:''}<div class="name">${esc(card.name)}</div>${card.years?`<div class="years">${esc(card.years)}</div>`:''}`;
+      const same=elCard.dataset.who===card.name&&elCard.classList.contains('on'); elCard.dataset.who=card.name;
+      if(ANIM&&!same){elCard.classList.remove('on');setTimeout(()=>elCard.classList.add('on'),1200);} else elCard.classList.add('on');
+    } else {elCard.classList.remove('on');elCard.dataset.who='';}
+  }
+  function buildTerrLabels(ids){
+    (ids||[]).forEach((tid,i)=>{
+      const t=T()[tid]; if(!t||!t.label||!t.labelAt)return;
+      const g=tag(place(gTerrLabels.append('g'),t.labelAt,'terr',t),'terr:'+tid,t,{kind:'terrLabel',tid}); const inner=g.append('g').attr('class','popper').attr('filter',ref('tshadow'));
+      const fs=+t.labelSize||64;
+      inner.append('text').attr('class','terr-label').attr('font-size',fs).text(t.label);
+      const fl=F()[t.faction]&&F()[t.faction].flag;
+      if(t.emblem!==false&&fl){
+        const e=inner.append('g').attr('transform',`translate(0,${-fs*1.35})`), s=fs*.95, cid=nid('ec');
+        e.append('rect').attr('x',-s/2-5).attr('y',-s/2-5).attr('width',s+10).attr('height',s+10).attr('transform','rotate(45) scale(.72)').attr('fill','#4a3a22');
+        e.append('clipPath').attr('id',cid).append('rect').attr('x',-s/2).attr('y',-s/2).attr('width',s).attr('height',s).attr('transform','rotate(45) scale(.72)');
+        drawFlag(e.append('g').attr('clip-path',`url(#${cid})`),fl,s);
+      }
+      if(ANIM) inner.attr('opacity',0).transition().delay(900+i*150).duration(600).attr('opacity',1);
+    });
+  }
+
+  /* ---------- territories ---------- */
+  // territory = fill shapes (modern countries + `add` polygons) minus `remove` polygons (mask), clipped to land;
+  // the edge filter draws the cream outline around what remains.
+  function drawTerritories(ids,animate){
+    const data=(ids||[]).filter(tid=>T()[tid]).map(tid=>({id:tid,...territoryParts(tid)}));
+    const sel=gTerr.selectAll('g.terr').data(data,d=>d.id);
+    sel.exit().transition().duration(animate?700:0).attr('opacity',0).remove();
+    const ent=sel.enter().append('g').attr('class','terr').attr('filter',ref('edge'));
+    ent.each(function(d){
+      const g=d3.select(this), inner=g.append('g').attr('clip-path',ref('landClip'));
+      if(d.rem.length){const mid=nid('rm');
+        const m=g.append('mask').attr('id',mid).attr('maskUnits','userSpaceOnUse').attr('x',0).attr('y',0).attr('width',W).attr('height',H);
+        m.append('rect').attr('width',W).attr('height',H).attr('fill','#fff');
+        d.rem.forEach(r=>m.append('path').attr('class','geo').datum(r).attr('fill','#000'));
+        inner.attr('mask',`url(#${mid})`);}
+      d.fill.forEach(f=>inner.append('path').attr('class','geo tf').datum(f));
+    });
+    ent.attr('opacity',animate?0:1);
+    if(animate) ent.transition().delay(800).duration(900).attr('opacity',1);
+    const all=sel.merge(ent); all.each(function(d){const c=colorOf(T()[d.id].faction);d3.select(this).selectAll('path.tf').attr('fill',c).attr('stroke',c).attr('stroke-width',1.5).attr('stroke-linejoin','round');});
+    all.order();
+  }
+  function redraw(){
+    const l=path(land);
+    gLand.attr('d',l); svg.select('.landClipPath').attr('d',l); svg.select('.landMaskPath').attr('d',l);
+    gTerr.selectAll('path.geo').attr('d',d=>path(d));
+    gLakes.attr('d',[...worldLakes,...(S.lakes||[]).map(smallPoly)].map(g=>path(g)||'').join(''));
+    positionAll();
+    if(api.onRedraw)api.onRedraw();
+  }
+
+  /* ---------- scenes ---------- */
+  // `extends: "<id>"`: list fields are appended to the parent's (inherited items are not re-animated); other fields override.
+  function resolveScene(sc,depth=0){
+    if(!sc||!sc.extends||depth>20)return sc||{};
+    const parent=resolveScene(S.scenes.find(x=>x.id===sc.extends)||{},depth+1), out={...parent,...sc};
+    LISTS.forEach(k=>{ out[k]=[...(sc['replace_'+k]?[]:(parent[k]||[]).map(x=>({...x,_inherited:true,_src:srcOf(x)}))),...(sc[k]||[])]; });
+    if(sc.people===undefined) out.people=(parent.people||[]).map(x=>({...x,_inherited:true,_src:srcOf(x)}));
+    delete out.extends; return out;
+  }
+  let idx=0, current={};
+  function build(sc,anim){
+    ANIM=anim; svg.interrupt(); svg.selectAll('*').interrupt();
+    OVER.forEach(g=>g.selectAll('*').remove()); items=[]; arrowsList=[]; terrainList=[]; refs=new Map();
+    drawTerritories(sc.territories,ANIM);
+    buildTerrLabels((sc.territories||[]).filter(t=>!(sc.hideLabels||[]).includes(t)));
+    buildTerrain(sc.terrain); buildPlaces(sc.places); buildArrows(sc.arrows); buildBattles(sc.battles); buildArmies(sc.armies); buildPeople(sc.people);
+    elYear.textContent=sc.year||''; elHeading.textContent=sc.heading||'';
+    // edit mode: a transparent hit area so the gaps between tokens/labels are still grabbable
+    if(EDIT) svg.selectAll('[data-ref]').each(function(){const k=this.getAttribute('data-ref');if(/^(arrows|terrain):/.test(k))return;
+      const bb=this.getBBox();d3.select(this).insert('rect',':first-child').attr('x',bb.x-6).attr('y',bb.y-6).attr('width',bb.width+12).attr('height',bb.height+12).attr('fill','transparent');});
+  }
+  function show(i,animate){
+    idx=Math.max(0,Math.min(S.scenes.length-1,i)); const sc=current=resolveScene(S.scenes[idx]); const anim=!!animate&&!STATIC;
+    const target=cameraFor(sc);
+    build(sc,anim);
+    const moving=cam&&Math.abs(cam.scale-target.scale)/target.scale+Math.abs(cam.lon-target.lon)+Math.abs(cam.lat-target.lat)>1e-3;
+    if(anim&&cam&&!moving){ setCam(target); redraw(); arrowsList.forEach(a=>a.start?a.start():(a.drawn=true,a.update())); }
+    else if(anim&&cam){
+      const from=cam; OVER.forEach(g=>g.attr('opacity',0));
+      svg.transition('cam').duration(1500).ease(d3.easeCubicInOut).tween('cam',()=>t=>{setCam(lerpCam(from,target,t));redraw();})
+        .on('end',()=>{OVER.forEach(g=>g.attr('opacity',1));arrowsList.forEach(a=>a.start&&a.start());});
+    } else { setCam(target); redraw(); OVER.forEach(g=>g.attr('opacity',1)); arrowsList.forEach(a=>{a.drawn=true;a.update();}); }
+  }
+  // Rebuild the current scene after edits, keeping the camera where it is.
+  function refresh(opt){
+    if(opt&&opt.territories){geomCache={};gTerr.selectAll('*').remove();}
+    current=resolveScene(S.scenes[idx]); build(current,false); if(!cam)setCam(cameraFor(current)); redraw();
+    OVER.forEach(g=>g.attr('opacity',1)); arrowsList.forEach(a=>{a.drawn=true;a.update();});
+  }
+  async function whenReady(){
+    await document.fonts.ready;
+    const imgs=[...container.querySelectorAll('img')].map(im=>im.complete?null:new Promise(r=>{im.onload=im.onerror=r;}));
+    const svgImgs=[...container.querySelectorAll('image')].map(im=>new Promise(r=>{const x=new Image();x.onload=x.onerror=r;x.src=im.getAttribute('href');}));
+    await Promise.all([...imgs,...svgImgs].filter(Boolean));
+    await new Promise(r=>setTimeout(r,200));
+  }
+  const api={
+    W,H,svg,editLayer:gEdit,container,
+    show, refresh, redraw, whenReady, resolveScene,
+    reposition:positionAll,
+    setStory(s,b){S=s;if(b!==undefined)base=b;geomCache={};gTerr.selectAll('*').remove();},
+    story:()=>S, index:()=>idx, scene:()=>current, count:()=>S.scenes.length,
+    camera:()=>cam, setCamera(c){setCam(c);redraw();}, cameraFor, viewBBox,
+    project:ll=>proj(ll), invert:xy=>proj.invert(xy), visible, geoPath:path,
+    refs:()=>refs, territoryParts, invalidate(){geomCache={};},
+    countryAt:ll=>{const f=countries.find(f=>d3.geoContains(f,ll));return f?f.properties.name:null;},
+    countryNames:()=>[...byName.keys()].sort(), countryFeature:n=>byName.get(n),
+    smallPoly, colorOf, url
+  };
+  return api;
+}
+window.MapEngine={create};
+})();

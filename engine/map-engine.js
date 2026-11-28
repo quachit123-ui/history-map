@@ -348,6 +348,9 @@ function create(container,opts){
     buildTerrLabels((sc.territories||[]).filter(t=>!(sc.hideLabels||[]).includes(t)));
     buildTerrain(sc.terrain); buildPlaces(sc.places); buildArrows(sc.arrows); buildBattles(sc.battles); buildArmies(sc.armies); buildPeople(sc.people);
     elYear.textContent=sc.year||''; elHeading.textContent=sc.heading||'';
+    // edit mode: a transparent hit area so the gaps between tokens/labels are still grabbable
+    if(EDIT) svg.selectAll('[data-ref]').each(function(){const k=this.getAttribute('data-ref');if(/^(arrows|terrain):/.test(k))return;
+      const bb=this.getBBox();d3.select(this).insert('rect',':first-child').attr('x',bb.x-6).attr('y',bb.y-6).attr('width',bb.width+12).attr('height',bb.height+12).attr('fill','transparent');});
   }
   function show(i,animate){
     idx=Math.max(0,Math.min(S.scenes.length-1,i)); const sc=current=resolveScene(S.scenes[idx]); const anim=!!animate&&!STATIC;

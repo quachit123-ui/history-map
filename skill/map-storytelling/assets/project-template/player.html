@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History Map — Player</title>
+<link rel="stylesheet" href="engine/map-engine.css">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#hint{position:fixed;right:14px;bottom:12px;font:600 13px system-ui;color:#fff9;background:#0008;padding:6px 10px;border-radius:8px;transition:opacity .6s}
+</style>
+<script src="engine/lib/d3.min.js"></script>
+<script src="engine/lib/topojson-client.min.js"></script>
+<script src="engine/lib/world-50m.js"></script>
+<script src="engine/lib/lakes.js"></script>
+<script src="engine/map-engine.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">← → chuyển cảnh · Space tự phát</div>
+<script>
+/* Trình chiếu / xuất: player.html?story=stories/<tên>/story.json[&static=1][#số-cảnh] */
+(async function(){
+  const q=new URLSearchParams(location.search), STATIC=q.has('static');
+  const storyUrl=q.get('story')||'stories/great-northern-war/story.json';
+  const base=storyUrl.replace(/[^/]*$/,'');
+  const story=await (await fetch(storyUrl,{cache:'no-store'})).json();
+  await document.fonts.load("italic 800 40px 'Be Vietnam Pro'"); await document.fonts.load("800 40px 'Be Vietnam Pro'");
+  const stage=document.getElementById('stage');
+  const eng=MapEngine.create(stage,{story,base,static:STATIC});
+  const fit=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;};
+  addEventListener('resize',fit); fit();
+  let timer=null; const stop=()=>{clearInterval(timer);timer=null;};
+  const play=()=>{stop();timer=setInterval(()=>{if(eng.index()>=eng.count()-1)return stop();eng.show(eng.index()+1,true);},(story.holdSeconds||7)*1000);};
+  if(STATIC) document.getElementById('hint').remove();
+  else {
+    addEventListener('keydown',e=>{
+      if(e.key==='ArrowRight'){stop();eng.show(eng.index()+1,true);} else if(e.key==='ArrowLeft'){stop();eng.show(eng.index()-1,true);}
+      else if(e.key===' '){e.preventDefault();timer?stop():play();}
+    });
+    setTimeout(()=>{const h=document.getElementById('hint');if(h)h.style.opacity=0;},4000);
+  }
+  window.MS={show:(i,a)=>eng.show(i,a),whenReady:eng.whenReady,count:eng.count,play,
+    scenes:()=>story.scenes.map(s=>({id:s.id,year:eng.resolveScene(s).year,narration:s.narration||''})),countryNames:eng.countryNames};
+  eng.show(Math.max(0,(parseInt(location.hash.slice(1))||1)-1),false);
+})();
+</script>
+</body>
+</html>
